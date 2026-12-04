@@ -80,7 +80,7 @@ function chooseWeather(button) {
 function openShare(mode = "write") {
   const titles = { write: "此刻的心里，像什么天气？", voice: "你想先说哪一句？", draw: "如果心情有颜色，它会是什么样？", hum: "要不要敲一个自己的小节奏？", weather: "今天的心情天气是？" };
   $("#dialogTitle").textContent = titles[mode] || titles.write;
-  $("#dialogPrompt").textContent = mode === "voice" ? "点一下语音输入，再慢慢说。录音不会上传，也不会保存。" : "写一句也好，只有几个字也好。这里不需要标准答案。";
+  $("#dialogPrompt").textContent = mode === "voice" ? "点一下语音输入，再慢慢说。浏览器语音服务如何处理音频，取决于浏览器的隐私设置；转写文字只留在本页。" : "写一句也好，只有几个字也好。这里不需要标准答案。";
   $("#shareText").value = ""; $("#charCount").textContent = "0 / 600";
   $("#shareDialog").dataset.mode = mode;
   $("#voiceStatus").textContent = "";
