@@ -1,9 +1,13 @@
 import http from "node:http";
+import net from "node:net";
+import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
+const require = createRequire(import.meta.url);
+const ncmApi = require("@neteasecloudmusicapienhanced/api");
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8" };
 const MAX_BODY_BYTES = 24 * 1024;
 const feelings = new Set(["轻松", "开心", "平静", "担心", "难过", "生气", "疲惫", "混合", "说不清"]);
@@ -66,6 +70,42 @@ async function fetchJson(url, options, timeoutMs = 30000) {
 
 function arkHeaders() {
   return { Authorization: `Bearer ${process.env.ARK_API_KEY}`, "Content-Type": "application/json" };
+}
+
+function canBindLoopbackPort(port) {
+  return new Promise((resolvePort, reject) => {
+    const probe = net.createServer();
+    probe.once("error", (error) => {
+      if (error.code === "EADDRINUSE") resolvePort(false);
+      else reject(error);
+    });
+    probe.listen(port, "127.0.0.1", () => probe.close((error) => error ? reject(error) : resolvePort(true)));
+  });
+}
+
+async function startNeteaseApi() {
+  const port = Number(process.env.NETEASE_API_PORT) || 3000;
+  if (!await canBindLoopbackPort(port)) {
+    console.log(`检测到已有网易云 API，复用 127.0.0.1:${port}`);
+    return null;
+  }
+  try {
+    // 此项目只使用公开歌曲搜索，不初始化上游的匿名登录凭证。
+    const apiApp = await ncmApi.serveNcmApi({ port, host: "127.0.0.1", checkVersion: false });
+    const apiServer = apiApp.server;
+    if (!apiServer.listening) {
+      await new Promise((resolveListening, rejectListening) => {
+        const onError = (error) => { apiServer.off("listening", onListening); rejectListening(error); };
+        const onListening = () => { apiServer.off("error", onError); resolveListening(); };
+        apiServer.once("error", onError); apiServer.once("listening", onListening);
+      });
+    }
+    console.log(`网易云音乐 API 已启动：http://127.0.0.1:${port}`);
+    return apiApp;
+  } catch (error) {
+    console.error(`网易云 API 启动失败：${error.message}`);
+    return null;
+  }
 }
 
 async function completeChat(messages, maxTokens = 240) {
@@ -207,4 +247,13 @@ const server = http.createServer(async (request, response) => {
 
 const port = Number(process.env.PORT) || 4174;
 await loadLocalEnv();
+const ncmApp = await startNeteaseApi();
 server.listen(port, "127.0.0.1", () => console.log(`开心贝贝 MVP 已启动：http://127.0.0.1:${port}`));
+
+function closeServers() {
+  if (server.listening) server.close();
+  if (ncmApp?.server?.listening) ncmApp.server.close();
+}
+
+process.once("SIGINT", closeServers);
+process.once("SIGTERM", closeServers);

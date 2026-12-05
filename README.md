@@ -1,12 +1,13 @@
 # 开心贝贝 · 心情小岛
 
-面向小学中高年级至青春期学生的心理陪伴、音乐与美育表达 MVP。使用原生 HTML、CSS、JavaScript 和 Node.js，无需额外依赖。
+面向小学中高年级至青春期学生的心理陪伴、音乐与美育表达 MVP。前端使用原生 HTML、CSS、JavaScript；本地服务端集成网易云音乐开源 API。
 
 ## 运行
 
-需要 Node.js 20 或更高版本：
+需要 Node.js 22 或更高版本（网易云音乐 API 依赖要求 Node 22）：
 
 ```powershell
+npm install
 Copy-Item .env.example .env
 # 在本机编辑 .env：填写 ARK_API_KEY、ARK_CHAT_MODEL、ARK_IMAGE_MODEL
 npm start
@@ -22,7 +23,7 @@ npm start
 - 原创暖阳旋律由浏览器 Web Audio 即时合成，没有调用外部音乐平台或素材。
 - Tone.js（MIT）驱动的八步声景编曲器：暖阳、雨点、微风三种预设，三层音轨可逐格编辑、调速和循环播放；CDN 不可用时退回浏览器 Web Audio 基础音色。
 - 分享后可选择听旋律、编节奏、哼唱可视化、生成本地图卡、合成本机图片、从本地视频提取画面，或准备联系心理老师，再回到语音/文字回顾并选下次主题。
-- 可选搜索网易云：需要另行运行开源 [NeteaseCloudMusicApi](https://github.com/Binaryify/NeteaseCloudMusicApi) 在本机 3000 端口；搜索只发送输入的歌曲关键词。
+- 搜索网易云：`npm start` 自动在本机 3000 端口启动 MIT 许可的 [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)；搜索只发送输入的歌曲关键词。
 - 陪伴者看板只汇总孩子主动选择的心情与体验方式；需孩子同意后才可下载脱敏陪伴卡，不展示聊天原文或画作。
 - 高危表述使用本地固定提示，并在看板显示“请及时在身边陪伴”；文本和画作不会上传到本项目服务器。
 
@@ -57,4 +58,4 @@ npm start
 ## 开源能力
 
 - [Tone.js](https://github.com/Tonejs/Tone.js)（MIT，固定版本 15.1.22）：提供节拍调度、合成器音色和浏览器端循环播放。页面不把孩子的文字、画作或声音传给 Tone.js；声音由浏览器实时合成。首次加载 Tone.js 需要联网访问 jsDelivr，加载失败时会使用 Web Audio 基础音色。
-- [NeteaseCloudMusicApi](https://github.com/Binaryify/NeteaseCloudMusicApi)：可选自托管音乐搜索服务，默认在 `127.0.0.1:3000`；浏览器只向本机 Node 代理发送歌曲关键词。
+- [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT，固定版本 4.42.0）：随本地 `npm start` 启动，监听 `127.0.0.1:3000`；浏览器经 Node 代理只发送歌曲关键词。
