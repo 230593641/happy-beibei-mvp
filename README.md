@@ -8,10 +8,11 @@
 
 ```powershell
 npm install
-Copy-Item .env.example .env
-# 在本机编辑 .env：填写 ARK_API_KEY、ARK_CHAT_MODEL、ARK_IMAGE_MODEL
+.\configure-ark.ps1
 npm start
 ```
+
+配置脚本会逐项询问 Endpoint ID，并用隐藏输入收取 API Key；只写入本机 `.env`，不会回显或提交。
 
 打开 http://127.0.0.1:4174。
 
