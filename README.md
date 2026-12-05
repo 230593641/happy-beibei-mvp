@@ -12,7 +12,7 @@ npm install
 npm start
 ```
 
-配置脚本会逐项询问 Endpoint ID，并用隐藏输入收取 API Key；只写入本机 `.env`，不会回显或提交。
+配置脚本预选 Doubao Seed 2.1 Pro 与 Seedream 5.5，只需用隐藏输入填写 API Key；只写入本机 `.env`，不会回显或提交。账号权限不同的话，可在 `.env` 覆盖模型 ID。
 
 打开 http://127.0.0.1:4174。
 

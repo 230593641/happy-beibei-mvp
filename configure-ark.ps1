@@ -2,13 +2,10 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $envPath = Join-Path $projectRoot ".env"
 
-$chatModel = (Read-Host "火山引擎聊天 Endpoint ID").Trim()
-$imageModel = (Read-Host "火山引擎 Seedream 生图 Endpoint ID").Trim()
-if ([string]::IsNullOrWhiteSpace($chatModel) -or [string]::IsNullOrWhiteSpace($imageModel)) {
-  throw "Endpoint ID 不能为空；请从火山引擎控制台复制后重试。"
-}
+$chatModel = "doubao-seed-2-1-pro-260915"
+$imageModel = "doubao-seedream-5-5-261028"
 
-$secureApiKey = Read-Host "轮换后的 ARK API Key（隐藏输入）" -AsSecureString
+$secureApiKey = Read-Host "ARK API Key（隐藏输入；建议使用已轮换的新 Key）" -AsSecureString
 if ($secureApiKey.Length -eq 0) { throw "API Key 不能为空。" }
 
 $pointer = [IntPtr]::Zero
@@ -28,7 +25,7 @@ try {
     "ARK_IMAGE_SIZE=2K"
   ) + $preserved
   [IO.File]::WriteAllText($envPath, ($settings -join [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
-  Write-Host "本机 .env 已更新；密钥未回显，也不会进入 Git。"
+  Write-Host "本机 .env 已更新，聊天模型与 Seedream 已设为当前公开模型 ID；密钥未回显，也不会进入 Git。"
 } finally {
   if ($pointer -ne [IntPtr]::Zero) { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
   if ($secureApiKey) { $secureApiKey.Dispose() }
