@@ -8,7 +8,7 @@
 
 ```powershell
 npm install
-.\configure-ark.ps1
+.\configure-ark.cmd
 npm start
 ```
 
