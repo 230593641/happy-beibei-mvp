@@ -63,4 +63,4 @@ npm start
 
 ## 线上后端部署
 
-仓库含 Render Docker Blueprint（`render.yaml`）。在 Render 导入仓库后，设置 `ARK_API_KEY` 和老师/监护人提供给体验者的 `APP_ACCESS_CODE`；`SESSION_SECRET` 由 Render 生成。公网 API 需要先输入访问码才能调用，GitHub Pages 仍只托管静态页面。
+仓库含 Render Docker Blueprint（`render.yaml`）。在 Render 导入仓库后，只需安全填写 `ARK_API_KEY`；Render 会生成访问码与会话密钥。公网 API 需要先输入访问码才能调用，访问码需由老师/监护人转交体验者；GitHub Pages 仍只托管静态页面。

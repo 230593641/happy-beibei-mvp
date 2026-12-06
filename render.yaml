@@ -18,7 +18,7 @@ services:
       - key: ARK_API_KEY
         sync: false
       - key: APP_ACCESS_CODE
-        sync: false
+        generateValue: true
       - key: SESSION_SECRET
         generateValue: true
       - key: NETEASE_API_PORT
