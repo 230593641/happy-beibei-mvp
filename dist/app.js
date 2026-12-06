@@ -596,8 +596,9 @@ function bindEvents() {
   $("#playTune").addEventListener("click", () => { if (model.lastJourney) model.lastJourney.activity = "贝贝原创旋律"; playTune(); }); $("#musicOpen").addEventListener("click", playTune);
   $("#drawMore").addEventListener("click", () => {
     if (model.lastJourney) model.lastJourney.activity = "继续在画布创作";
-    closeDialog($("#comfortDialog")); setView("home");
-    setTimeout(() => $("#createZone").scrollIntoView({ behavior: "smooth" }), 30);
+    closeDialog($("#comfortDialog"));
+    if (window.openIslandFeature) window.openIslandFeature("art");
+    else { setView("home"); setTimeout(() => $("#createZone").scrollIntoView({ behavior: "smooth" }), 30); }
   });
   $("#imageOpen").addEventListener("click", () => { clearLocalImage(); $("#imageDialog").showModal(); });
   $("#localImageFile").addEventListener("change", loadLocalImage);
@@ -636,6 +637,7 @@ function bindEvents() {
   $("#finishSession").addEventListener("click", finishSession);
   $("#summaryConsent").addEventListener("change", renderDashboard); $("#exportSummary").addEventListener("click", exportSummary);
   window.addEventListener("resize", resizeCanvas);
+  window.openShare = openShare; window.renderDashboard = renderDashboard; window.resizeCanvas = resizeCanvas; window.playTune = playTune; window.openRhythm = openRhythm;
 }
 
 $("#dateLabel").textContent = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date()) + " · 给心情一点空间";

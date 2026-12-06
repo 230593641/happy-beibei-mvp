@@ -7,9 +7,43 @@
   <meta name="description" content="开心贝贝：用声音、颜色和创作，轻轻照顾此刻的心情。">
   <title>开心贝贝 · 心情小岛</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="island.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/",
+        "three-pathfinding": "./vendor/three-pathfinding/three-pathfinding.module.js",
+        "@tweenjs/tween.js": "./vendor/tween/tween.esm.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div class="app-frame">
+  <section id="islandWorld" class="island-world" aria-label="开心贝贝心情小岛互动世界">
+    <div class="island-sky" aria-hidden="true"></div>
+    <div id="islandCanvasHost" class="island-canvas-host" aria-hidden="true"></div>
+    <div class="island-topline">
+      <a class="island-brand" href="#island" aria-label="回到开心贝贝心情小岛">
+        <span class="island-brand-sun">☀</span>
+        <span><b>开心贝贝</b><small>心情小岛</small></span>
+      </a>
+      <span class="island-world-note"><i></i> 一座会回应你的岛</span>
+    </div>
+    <div id="islandLabels" class="island-labels" aria-label="小岛地点">
+      <button class="island-label" data-island-place="mood" type="button"><b>心情小屋</b><small>聊聊此刻的心情</small></button>
+      <button class="island-label" data-island-place="music" type="button"><b>音乐小屋</b><small>听歌 · 找一首喜欢的旋律</small></button>
+      <button class="island-label" data-island-place="art" type="button"><b>涂鸦画室</b><small>把心情画成颜色</small></button>
+      <button class="island-label" data-island-place="rhythm" type="button"><b>节奏码头</b><small>敲一段自己的节拍</small></button>
+      <button class="island-label" data-island-place="lighthouse" type="button"><b>陪伴灯塔</b><small>找到可信任的大人</small></button>
+      <button class="island-label" data-island-place="observatory" type="button"><b>守护者小站</b><small>查看脱敏陪伴卡</small></button>
+    </div>
+    <div id="islandBuddyBubble" class="island-buddy-bubble" aria-live="polite">嗨，我是贝贝。今天想先去岛上的哪个地方？</div>
+    <div class="island-bottomline"><span>点一个地点，贝贝会沿着小路带你过去</span><span class="island-live"><i></i> 小岛正在呼吸</span></div>
+    <div id="islandLoadState" class="island-load-state" role="status">正在搭起心情小岛…</div>
+  </section>
+
+  <div class="app-frame" aria-hidden="true">
     <aside class="side-rail" aria-label="主导航">
       <a class="brand" href="#home" aria-label="开心贝贝首页"><span class="brand-icon">☀</span><span>开心贝贝<small>心情小岛</small></span></a>
       <nav class="main-nav">
@@ -64,6 +98,19 @@
       <section id="grownupsView" class="view-panel" hidden><div class="grownup-banner"><span class="grownup-banner-icon">♡</span><div><span class="eyebrow">温柔陪伴 · 不做诊断</span><h2>陪伴者观察卡</h2><p>只看孩子主动选择分享的心情线索，不展示聊天原文或画作。</p></div></div><div class="privacy-banner"><span>🔒</span><span>演示数据只保存在当前页面内存，刷新即清空。没有真实学生数据。</span></div><div class="dashboard-stats"><article class="stat-card"><span class="stat-label">本次主动表达</span><strong id="shareCount">0</strong><small>次自愿分享</small></article><article class="stat-card"><span class="stat-label">孩子自选心情</span><strong id="weatherSummary">—</strong><small>只作交流线索</small></article><article class="stat-card"><span class="stat-label">常用表达方式</span><strong id="styleSummary">—</strong><small>来自主动选择</small></article></div><section class="support-card"><div class="support-card-icon">☕</div><div><h3>陪伴的小建议</h3><p>先听孩子怎么描述自己的感受，再问“你现在希望我怎么陪你？”如果孩子表达了需要帮助，及时在现实中陪伴并联系可信任的成年人。</p></div></section><section class="share-summary"><div><b>家校陪伴卡</b><p>只导出自选心情与已完成的活动，不含聊天原文、录音和画作。需要孩子同意后再由成人保存或转交。</p></div><label><input id="summaryConsent" type="checkbox"> 我同意生成这份摘要</label><button id="exportSummary" class="button button-warm" disabled>下载脱敏陪伴卡</button><small id="summaryStatus" aria-live="polite">此原型没有真实账号或自动家校通知。</small></section><div id="alertCard" class="alert-card" hidden><span>!</span><div><b>请及时在身边陪伴</b><p>孩子的表达可能需要现实中的成人支持。请温和地陪在身边，按学校或家庭的安全流程联系可信任的成年人。</p></div></div></section>
     </main>
   </div>
+
+  <dialog id="islandFeatureDialog" class="island-feature-dialog">
+    <header class="island-feature-head">
+      <div><span id="islandFeatureKicker" class="dialog-kicker">贝贝带你来看看</span><h2 id="islandFeatureTitle">小岛的一处地方</h2></div>
+      <button id="islandBack" class="island-back-button" type="button"><span aria-hidden="true">↶</span> 回到小岛</button>
+    </header>
+    <div id="islandFeatureBody" class="island-feature-body"></div>
+  </dialog>
+
+  <section id="musicHousePanel" class="music-house-panel" hidden>
+    <div class="music-house-copy"><span class="music-house-art">♫</span><div><h3>在海风里听一会儿</h3><p>可以听贝贝编的暖阳旋律，也可以找一首熟悉的歌。</p></div></div>
+    <button id="musicTunePlay" class="button button-warm music-house-play" type="button">♫ 播放贝贝的暖阳旋律</button>
+  </section>
 <dialog id="accessDialog" class="share-dialog activity-dialog"><span class="dialog-kicker">陪伴者访问</span><h2>输入老师或监护人提供的访问码</h2><p>此线上演示仅供已获授权的体验者使用。访问码由负责的成年人单独提供。</p><form id="accessForm"><label class="field-label" for="accessCode">访问码</label><input id="accessCode" type="password" autocomplete="current-password" maxlength="120" required><button id="accessSubmit" class="button button-warm" type="submit">进入体验</button></form><p id="accessStatus" class="dialog-privacy" aria-live="polite"></p></dialog>
 
   <dialog id="shareDialog" class="share-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="dialog-kicker">和贝贝说说</span><h2 id="dialogTitle">此刻的心里，像什么天气？</h2><p id="dialogPrompt">写一句也好，只有几个字也好。这里不需要标准答案。</p><textarea id="shareText" rows="4" maxlength="600" placeholder="想到什么，就写什么……"></textarea><div class="dialog-tools"><button id="dictateButton" class="tool-button" type="button">🎙 用语音输入</button><span id="voiceStatus" aria-live="polite"></span><span id="charCount">0 / 600</span></div><div class="dialog-weather"><span>也可以选个天气</span><div class="weather-mini"><button data-weather="晴朗" data-emoji="☀️">☀️</button><button data-weather="多云" data-emoji="⛅">⛅</button><button data-weather="下雨" data-emoji="🌧️">🌧️</button><button data-weather="有风" data-emoji="🍃">🍃</button><button data-weather="说不清" data-emoji="☁️">☁️</button></div></div><label class="ai-consent"><input id="guardianAIConsent" type="checkbox" disabled>监护人/学校已授权使用豆包；我同意把本次文字发给豆包API整理情绪线索。AI服务按其自身隐私政策处理，不发送画作或原始录音。</label><small id="aiTextStatus" class="api-status" aria-live="polite">正在检查豆包服务配置……</small><button id="submitShare" class="button button-warm dialog-submit">分享给贝贝 <span>→</span></button><p class="dialog-privacy">默认仅在本页处理。未勾选授权时，文字不会发送给豆包。</p></dialog>
@@ -85,5 +132,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="https://cdn.jsdelivr.net/npm/tone@15.1.22/build/Tone.js" integrity="sha384-NWoslxaf/3dYwQk+uGziDYJFdsjBpVlU1WpFRexuDFcIk/5PJpCbpVXia2Uikeix" crossorigin="anonymous" defer></script>
   <script src="app.js" defer></script>
+  <script type="module" src="island.js"></script>
 </body>
 </html>

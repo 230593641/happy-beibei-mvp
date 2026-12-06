@@ -4,3 +4,5 @@ node_modules
 dist
 docs
 *.log
+.edge-island-profile
+island-desktop.png

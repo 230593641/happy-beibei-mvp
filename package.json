@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check app.js"
+    "check": "node --check server.mjs && node --check app.js && node --check island.js"
   },
   "engines": {
     "node": ">=22"
   },
   "dependencies": {
-    "@neteasecloudmusicapienhanced/api": "4.42.0"
+    "@neteasecloudmusicapienhanced/api": "4.42.0",
+    "@tweenjs/tween.js": "25.0.0",
+    "three": "0.187.0",
+    "three-pathfinding": "1.3.0"
   }
 }
