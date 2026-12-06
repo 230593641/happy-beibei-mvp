@@ -13,6 +13,8 @@ function showToast(message) {
 function setBuddy(state, message) {
   $("#buddyScene").dataset.state = state;
   $("#buddyLine").textContent = message;
+  const islandBubble = $("#islandBuddyBubble");
+  if (islandBubble) islandBubble.textContent = message;
 }
 
 function setView(name) {
@@ -98,6 +100,7 @@ function openShare(mode = "write") {
   $("#shareDialog").dataset.mode = mode;
   $("#voiceStatus").textContent = "";
   $("#guardianAIConsent").checked = false;
+  $("#emotionInsight").hidden = true;
   $("#shareDialog").showModal();
   if (mode === "voice") setTimeout(startDictation, 250);
 }
@@ -436,10 +439,30 @@ function prepareAppointment() {
 }
 
 function speakResponse() {
+  speakText($("#comfortCopy").textContent);
+}
+
+function speakText(text) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { showToast("这个浏览器暂不支持语音朗读，可以看屏幕上的文字。"); return; }
   window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance($("#comfortCopy").textContent);
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "zh-CN"; utterance.rate = .92; window.speechSynthesis.speak(utterance);
+}
+
+function renderEmotionInsight(payload) {
+  const panel = $("#emotionInsight");
+  panel.replaceChildren();
+  const chips = [payload.feeling && `心情线索 · ${payload.feeling}`, payload.weather && `天气 · ${payload.weather}`, payload.energy && `精力 · ${payload.energy}`, ...(payload.colors || []).map((color) => `颜色 · ${color}`)].filter(Boolean);
+  for (const text of chips) {
+    const chip = document.createElement("span");
+    chip.textContent = text;
+    panel.append(chip);
+  }
+  panel.hidden = chips.length === 0;
+  const activityButtons = { music: "#playTune", draw: "#drawMore", chat: "#finishActivity", rhythm: "#tapRhythm", rest: "#finishActivity" };
+  $$(".comfort-choices button").forEach((button) => button.classList.remove("recommended"));
+  $(activityButtons[payload.activity])?.classList.add("recommended");
+  if (payload.musicQuery) $("#musicSearchInput").value = payload.musicQuery;
 }
 
 async function requestEmotionAnalysis(text) {
@@ -450,10 +473,12 @@ async function requestEmotionAnalysis(text) {
     const payload = await readApiResponse(response);
     if (requestId !== model.emotionRequestId || model.lastJourney !== journey) return;
     if (!response.ok) throw Object.assign(new Error(payload.error || "豆包暂时不可用。"), { urgent: payload.urgent });
+    if (journey) journey.insight = { feeling: payload.feeling, weather: payload.weather, energy: payload.energy, colors: payload.colors, activity: payload.activity };
     const selfChoice = journey?.feeling;
     $("#comfortCopy").textContent = selfChoice
-      ? `你自己选了「${selfChoice}」。豆包从文字里猜到「${payload.feeling}」的线索：${payload.reflection} 这可能猜错了，你觉得哪个更像你？`
-      : `豆包从文字里猜到「${payload.feeling}」的线索：${payload.reflection} 这可能猜错了，你觉得像你吗？`;
+      ? `你自己选了「${selfChoice}」。${payload.reflection}${payload.comfort} 这可能猜错了，你觉得哪个更像你？`
+      : `${payload.reflection}${payload.comfort} 这可能猜错了，你觉得像你吗？`;
+    renderEmotionInsight(payload);
     $("#doubaoStatus").textContent = "AI线索仅供你确认，不是诊断或风险评估。";
   } catch (error) {
     if (requestId !== model.emotionRequestId) return;
@@ -466,7 +491,7 @@ async function requestEmotionAnalysis(text) {
   }
 }
 
-async function sendAIChat() {
+async function sendAIChat({ speak = false } = {}) {
   const message = $("#followupText").value.trim();
   if (!$("#guardianChatConsent").checked) { $("#chatStatus").textContent = "请先确认监护人/学校已授权，并同意本次发送。"; return; }
   if (!message) { $("#chatStatus").textContent = "先写一句或用语音说一句吧。"; return; }
@@ -478,10 +503,97 @@ async function sendAIChat() {
     if (!response.ok) throw Object.assign(new Error(payload.error || "豆包暂时不可用。"), { urgent: payload.urgent });
     model.chatHistory.push({ role: "user", content: message }, { role: "assistant", content: payload.reply }); model.chatHistory = model.chatHistory.slice(-6);
     $("#chatReply").textContent = payload.reply; $("#chatReply").hidden = false; $("#chatStatus").textContent = "回复仅留在本页内存；每轮发送都需要你主动点击。";
+    if (speak) speakText(payload.reply);
   } catch (error) {
     $("#chatStatus").textContent = error.message || "豆包暂不可用；内容没有发送成功。";
     if (error.urgent) { model.urgent = true; setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。" ); renderDashboard(); }
   } finally { button.disabled = false; }
+}
+
+function startVoiceChat() {
+  if (!$("#guardianChatConsent").checked) { $("#chatStatus").textContent = "请先确认监护人/学校已授权，并同意本次发送。"; return; }
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) { $("#chatStatus").textContent = "这个浏览器暂不支持语音识别，可以打字和贝贝聊。"; return; }
+  if (model.voiceChatRecognition) { model.voiceChatRecognition.abort(); return; }
+  const recognition = new Recognition();
+  model.voiceChatRecognition = recognition;
+  recognition.lang = "zh-CN"; recognition.interimResults = false; recognition.maxAlternatives = 1;
+  $("#voiceChatStart").textContent = "■ 停止倾听";
+  $("#chatStatus").textContent = "贝贝在听，说完会为你朗读回应。";
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    $("#followupText").value = transcript;
+    $("#followupCharCount").textContent = `${transcript.length} / 600`;
+    sendAIChat({ speak: true });
+  };
+  recognition.onerror = () => { $("#chatStatus").textContent = "这次没有听清，可以再说一次或打字。"; };
+  recognition.onend = () => { model.voiceChatRecognition = null; $("#voiceChatStart").textContent = "💬 直接和贝贝语音对话"; };
+  recognition.start();
+}
+
+function artRandom(index) {
+  const value = Math.sin((model.artSeed + index) * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
+}
+
+function paintGenerativeArt(timestamp = 0) {
+  const dialog = $("#generativeArtDialog");
+  if (!dialog.open) return;
+  const canvas = $("#generativeArtCanvas"), context = canvas.getContext("2d");
+  const palettes = {
+    sun: ["#fff4d7", "#f4bb86", "#e9927e", "#9cc7a5"],
+    sea: ["#e2f4f2", "#85c5cd", "#81a9c8", "#c3d9b0"],
+    dream: ["#eee9f8", "#b7a7d4", "#879bc6", "#edb4b6"]
+  };
+  const colors = palettes[model.artTheme || "sun"];
+  const time = timestamp * 0.00045;
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, colors[0]); gradient.addColorStop(1, "#fffaf0");
+  context.fillStyle = gradient; context.fillRect(0, 0, canvas.width, canvas.height);
+  context.globalCompositeOperation = "multiply";
+  for (let index = 0; index < 9; index += 1) {
+    const x = artRandom(index * 4) * canvas.width + Math.sin(time + index) * 34;
+    const y = artRandom(index * 4 + 1) * canvas.height + Math.cos(time * 0.8 + index) * 28;
+    const radius = 100 + artRandom(index * 4 + 2) * 170;
+    const blob = context.createRadialGradient(x, y, 4, x, y, radius);
+    blob.addColorStop(0, `${colors[1 + (index % 3)]}88`); blob.addColorStop(1, `${colors[1 + (index % 3)]}00`);
+    context.fillStyle = blob; context.beginPath(); context.arc(x, y, radius, 0, Math.PI * 2); context.fill();
+  }
+  context.globalCompositeOperation = "source-over";
+  for (let line = 0; line < 7; line += 1) {
+    context.beginPath();
+    for (let x = -20; x <= canvas.width + 20; x += 12) {
+      const y = canvas.height * (0.22 + line * 0.085) + Math.sin(x * 0.009 + time * 2 + line) * (24 + line * 4);
+      if (x === -20) context.moveTo(x, y); else context.lineTo(x, y);
+    }
+    context.strokeStyle = `${colors[1 + (line % 3)]}72`; context.lineWidth = 2 + (line % 2); context.lineCap = "round"; context.stroke();
+  }
+  for (let dot = 0; dot < 36; dot += 1) {
+    const x = artRandom(100 + dot * 2) * canvas.width;
+    const y = artRandom(101 + dot * 2) * canvas.height + Math.sin(time * 2 + dot) * 6;
+    context.fillStyle = dot % 3 ? "#fff9e9aa" : "#d5a95288";
+    context.beginPath(); context.arc(x, y, 2 + artRandom(dot + 200) * 5, 0, Math.PI * 2); context.fill();
+  }
+  context.fillStyle = "#5d6f66"; context.font = "26px sans-serif"; context.textAlign = "center";
+  context.fillText("这一刻，颜色也在慢慢呼吸", canvas.width / 2, canvas.height - 44);
+  model.artAnimation = requestAnimationFrame(paintGenerativeArt);
+}
+
+function startGenerativeArt() {
+  if (model.lastJourney) model.lastJourney.activity = "生成心情动态画";
+  model.artSeed = Math.floor(Math.random() * 1000) + 1;
+  cancelAnimationFrame(model.artAnimation);
+  $("#generativeArtDialog").showModal();
+  paintGenerativeArt();
+}
+
+function downloadGenerativeArt() {
+  $("#generativeArtCanvas").toBlob((blob) => {
+    if (!blob) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob); link.download = "开心贝贝-心情生成画.png"; link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }, "image/png");
 }
 
 
@@ -537,6 +649,7 @@ function finishActivity() {
 
 function finishSession() {
   const afterText = $("#followupText").value.trim();
+  const selectedAfter = model.afterState;
   if (concernDetected(afterText)) model.urgent = true;
   if (model.lastJourney) {
     model.journeys.push({ feeling: model.lastJourney.feeling || "未选择", weather: model.lastJourney.weather || "未选择", mode: model.lastJourney.mode, activity: model.lastJourney.activity || "未选择", after: model.afterState || "未选择", next: model.nextTopic || "未选择", completed: true });
@@ -553,14 +666,16 @@ function finishSession() {
     $("#comfortCopy").textContent = "现在请不要一个人待着。去找老师、家长或你信任的大人陪着你；如果有人马上有危险，请立刻联系附近成人和当地紧急服务。";
     $(".comfort-choices").hidden = true; $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true; $("#comfortDialog").showModal();
   } else {
-    model.lastJourney = null; setBuddy("happy", "今天的小小旅程完成啦。谢谢你愿意照顾自己的心情。" ); showToast("这次体验已留在当前页面内存");
+    const encouragement = { 好一些: "听到你说好一些，真为你开心。谢谢你认真照顾自己的感受。", 差不多: "没有明显变化也可以，能停下来陪自己一会儿已经很好。", 还想有人陪: "希望有人陪的时候，可以把这句话告诉身边可信任的大人。", 说不清: "说不清也没关系，你的感受不需要马上有答案。" };
+    const message = encouragement[selectedAfter] || "今天的小小旅程完成啦。谢谢你愿意照顾自己的心情。";
+    model.lastJourney = null; setBuddy("happy", message); showToast(message);
   }
 }
 
 function exportSummary() {
   if (!$("#summaryConsent").checked || !model.journeys.length) return;
   const modeNames = { write: "写字", voice: "语音", draw: "涂画", hum: "节奏", sing: "哼唱" };
-  const lines = ["开心贝贝 · 脱敏陪伴卡", "本摘要由孩子同意后手动生成；不含聊天原文、录音和画作。", "", ...model.journeys.map((journey, index) => `${index + 1}. 自选心情：${journey.feeling}；天气：${journey.weather}；表达方式：${modeNames[journey.mode] || journey.mode}；体验活动：${journey.activity}；体验后感受：${journey.after}；下次想：${journey.next}`), "", "本原型没有自动发送功能。请由孩子与可信任的成年人一起决定是否转交。"];
+  const lines = ["开心贝贝 · 脱敏陪伴卡", "本摘要由孩子同意后手动生成；不含聊天原文、录音和画作。", "", ...model.journeys.map((journey, index) => `${index + 1}. 自选心情：${journey.feeling}；天气：${journey.weather}；表达方式：${modeNames[journey.mode] || journey.mode}；体验活动：${journey.activity}；体验后感受：${journey.after}；下次想：${journey.next}${journey.insight ? `；孩子已查看的线索：${journey.insight.feeling}/${journey.insight.weather}/精力${journey.insight.energy}` : ""}`), "", "本原型没有自动发送功能。请由孩子与可信任的成年人一起决定是否转交。"];
   const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
   const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "开心贝贝-脱敏陪伴卡.txt"; link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000); $("#summaryStatus").textContent = "陪伴卡已下载；请和孩子一起决定是否转交。";
@@ -601,6 +716,14 @@ function bindEvents() {
     else { setView("home"); setTimeout(() => $("#createZone").scrollIntoView({ behavior: "smooth" }), 30); }
   });
   $("#imageOpen").addEventListener("click", () => { clearLocalImage(); $("#imageDialog").showModal(); });
+  $("#generativeArtOpen").addEventListener("click", startGenerativeArt);
+  $("#regenerateArt").addEventListener("click", () => { model.artSeed += 37; });
+  $("#downloadGenerativeArt").addEventListener("click", downloadGenerativeArt);
+  $$("[data-art-theme]").forEach((button) => button.addEventListener("click", () => {
+    model.artTheme = button.dataset.artTheme;
+    $$("[data-art-theme]").forEach((option) => option.classList.toggle("active", option === button));
+  }));
+  $("#generativeArtDialog").addEventListener("close", () => cancelAnimationFrame(model.artAnimation));
   $("#localImageFile").addEventListener("change", loadLocalImage);
   $("#clearLocalImage").addEventListener("click", clearLocalImage);
   $("#imageDialog").addEventListener("close", clearLocalImage);
@@ -630,6 +753,7 @@ function bindEvents() {
   $("#humStart").addEventListener("click", startHum); $("#humStop").addEventListener("click", () => stopHum(true));
   $("#humDialog").addEventListener("close", () => stopHum(false));
   $("#followupDictate").addEventListener("click", () => startDictation("#followupText", "#followupVoiceStatus"));
+  $("#voiceChatStart").addEventListener("click", startVoiceChat);
   $("#sendAIChat").addEventListener("click", sendAIChat);
   $("#followupText").addEventListener("input", (event) => { $("#followupCharCount").textContent = `${event.target.value.length} / 600`; });
   $$("[data-after]").forEach((button) => button.addEventListener("click", () => chooseReflection(button, "after")));
@@ -637,7 +761,8 @@ function bindEvents() {
   $("#finishSession").addEventListener("click", finishSession);
   $("#summaryConsent").addEventListener("change", renderDashboard); $("#exportSummary").addEventListener("click", exportSummary);
   window.addEventListener("resize", resizeCanvas);
-  window.openShare = openShare; window.renderDashboard = renderDashboard; window.resizeCanvas = resizeCanvas; window.playTune = playTune; window.openRhythm = openRhythm;
+  $("#followupDialog").addEventListener("close", () => { model.voiceChatRecognition?.abort(); window.speechSynthesis?.cancel(); });
+  window.openShare = openShare; window.renderDashboard = renderDashboard; window.resizeCanvas = resizeCanvas; window.playTune = playTune; window.openRhythm = openRhythm; window.openGenerativeArt = startGenerativeArt;
 }
 
 $("#dateLabel").textContent = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", weekday: "long" }).format(new Date()) + " · 给心情一点空间";

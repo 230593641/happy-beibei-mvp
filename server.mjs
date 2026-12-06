@@ -227,14 +227,20 @@ async function handleApi(url, request, response) {
     if (!text) { sendJson(response, 400, { error: "没有可整理的文字。" }); return true; }
     if (urgentPattern.test(text)) { sendJson(response, 409, { error: "这段内容不会发送给 AI。请先联系身边可信任的大人。", urgent: true }); return true; }
     const messages = [
-      { role: "system", content: "你是儿童友好的非诊断式陪伴助手。仅整理这段文字中明确表达的当下感受，不推断病症、人格、原因、风险等级或家庭情况；不把缺失信息脑补出来。用中文 JSON 输出，格式为 {\"feeling\":\"轻松|开心|平静|担心|难过|生气|疲惫|混合|说不清\",\"reflection\":\"不超过80字的谨慎复述\"}。语气温和、不说教；明确提醒这是可能不准确的线索，邀请孩子自行确认。若信息不足，feeling 用说不清。不要索取姓名、联系方式或住址。" },
+      { role: "system", content: "你是儿童友好的非诊断式陪伴助手。仅整理文字中明确表达的当下感受，不推断病症、人格、原因、风险等级或家庭情况。用中文 JSON 输出：{\"feeling\":\"轻松|开心|平静|担心|难过|生气|疲惫|混合|说不清\",\"weather\":\"晴朗|多云|下雨|有风|说不清\",\"energy\":\"充足|一般|偏低|说不清\",\"colors\":[\"两个代表文字氛围的颜色名词\"],\"reflection\":\"不超过70字的谨慎复述\",\"comfort\":\"不超过45字的温暖安抚\",\"activity\":\"music|draw|chat|rhythm|rest\",\"musicQuery\":\"不超过12字的网易云搜索词\"}。情绪、天气和精力都是可能不准确的表达线索，不是诊断或风险评估。信息不足时用说不清，不索取姓名、联系方式或住址。" },
       { role: "user", content: text }
     ];
     try {
-      const raw = await completeChat(messages, 180), parsed = parseJsonReply(raw);
+      const raw = await completeChat(messages, 340), parsed = parseJsonReply(raw);
       const feeling = feelings.has(parsed?.feeling) ? parsed.feeling : "说不清";
       const reflection = typeof parsed?.reflection === "string" ? parsed.reflection.slice(0, 160) : "我可能没有完全听懂，你可以告诉我这像不像你的感受。";
-      sendJson(response, 200, { feeling, reflection, disclaimer: "这只是文字线索，不是诊断或风险评估。" });
+      const weather = ["晴朗", "多云", "下雨", "有风", "说不清"].includes(parsed?.weather) ? parsed.weather : "说不清";
+      const energy = ["充足", "一般", "偏低", "说不清"].includes(parsed?.energy) ? parsed.energy : "说不清";
+      const activity = ["music", "draw", "chat", "rhythm", "rest"].includes(parsed?.activity) ? parsed.activity : "chat";
+      const colors = Array.isArray(parsed?.colors) ? parsed.colors.filter((color) => typeof color === "string").slice(0, 2).map((color) => color.slice(0, 12)) : [];
+      const comfort = typeof parsed?.comfort === "string" ? parsed.comfort.slice(0, 100) : "谢谢你愿意告诉我，我们可以慢慢来。";
+      const musicQuery = typeof parsed?.musicQuery === "string" ? parsed.musicQuery.slice(0, 24) : "轻柔钢琴";
+      sendJson(response, 200, { feeling, weather, energy, colors, reflection, comfort, activity, musicQuery, disclaimer: "这些只是文字线索，不是诊断或风险评估。" });
     } catch (error) { sendJson(response, error.status || 502, { error: error.message || "豆包暂时不可用。" }); }
     return true;
   }

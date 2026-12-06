@@ -35,6 +35,9 @@ body{overflow:hidden}
 .island-feature-body>.create-zone .canvas-card{box-shadow:0 12px 34px rgba(109,86,59,.08)}
 .island-art-tools{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:18px}.island-art-tools button{min-height:38px;padding:0 14px;border:1px solid #e5d7c1;border-radius:12px;background:#fffaf0;color:#796d5e;font:inherit;font-size:11px;cursor:pointer}.island-art-tools button:hover{background:#fff}
 .island-return-control{display:block;margin:0 46px 16px 0;padding:0;border:0;background:transparent;color:#8d816e;font:inherit;font-size:10px;cursor:pointer}.island-return-control:hover{color:#b57d54}
+.emotion-insight{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:12px 0 15px}.emotion-insight span{padding:6px 10px;border:1px solid #ecdfc9;border-radius:999px;background:#fff7e8;color:#7c7564;font-size:10px}.comfort-choices button.recommended{border-color:#ddb674;background:#fff5dc;box-shadow:0 0 0 3px rgba(232,190,107,.13)}
+.generative-art-dialog{width:min(790px,calc(100vw - 30px))}.generative-art-dialog canvas{display:block;width:100%;height:auto;border:1px solid #e8ddc9;border-radius:18px;background:#fff5df;box-shadow:0 10px 30px rgba(97,83,59,.08)}.generative-art-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:15px}.generative-art-controls .soundscape-presets{margin-right:auto}
+@media(max-width:600px){.generative-art-controls{align-items:stretch}.generative-art-controls .soundscape-presets{width:100%;margin-right:0}.generative-art-controls>.button{flex:1}.dialog-tools{flex-wrap:wrap}}
 .island-feature-body>.create-zone .drawing-paper{height:min(44vh,410px)}
 .island-feature-body>#grownupsView .dashboard-stats{margin-top:20px}
 .island-world.is-travelling .island-label{pointer-events:none}

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Pathfinding } from "three-pathfinding";
 import * as TWEEN from "@tweenjs/tween.js";
 
@@ -70,6 +71,9 @@ const sways = [];
 const flickers = [];
 const clickTargets = [];
 const doors = new Map();
+const cottageGroups = new Map();
+const kayKitModels = new Map();
+const gltfLoader = new GLTFLoader();
 const labelWorldPositions = new Map();
 let activePlace = "";
 let isTravelling = false;
@@ -321,9 +325,78 @@ function createCottage(config) {
     makeMesh(new RoundedBoxGeometry(0.35, 0.75, 0.28, 3, 0.08), mat("#f0dcae", 0.84), group, [-0.95, 0.68, depth / 2 + 0.16], { rotation: [0, 0, -0.12] });
   }
   doors.set(config.kind, doorPivot);
+  cottageGroups.set(config.kind, group);
   const hit = makeMesh(new THREE.SphereGeometry(config.type === "lighthouse" ? 1.75 : 1.95, 16, 12), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false }), island, [config.x, islandSurface(config.x, config.z) + 1.55, config.z]);
   hit.userData.place = config.kind; clickTargets.push(hit);
   return group;
+}
+
+function loadKayKitModel(name) {
+  return new Promise((resolve, reject) => {
+    gltfLoader.load(`./assets/models/kaykit/${name}.gltf`, (gltf) => {
+      kayKitModels.set(name, gltf.scene);
+      resolve(gltf.scene);
+    }, undefined, reject);
+  });
+}
+
+function createKayKitInstance(name, targetHeight) {
+  const source = kayKitModels.get(name);
+  if (!source) return null;
+  const model = source.clone(true);
+  model.traverse((node) => {
+    if (!node.isMesh) return;
+    node.castShadow = true;
+    node.receiveShadow = true;
+    if (node.material) {
+      node.material = node.material.clone();
+      node.material.roughness = 0.78;
+      node.material.metalness = 0.02;
+    }
+  });
+  const bounds = new THREE.Box3().setFromObject(model);
+  const size = bounds.getSize(new THREE.Vector3());
+  model.scale.setScalar(targetHeight / Math.max(size.y, 0.001));
+  const scaledBounds = new THREE.Box3().setFromObject(model);
+  const center = scaledBounds.getCenter(new THREE.Vector3());
+  model.position.sub(center);
+  model.position.y -= scaledBounds.min.y;
+  return model;
+}
+
+function addKayKitDecoration(name, x, z, height, rotation = 0) {
+  const model = createKayKitInstance(name, height);
+  if (!model) return;
+  model.position.x += x;
+  model.position.y += islandSurface(x, z) + 0.05;
+  model.position.z += z;
+  model.rotation.y = rotation;
+  island.add(model);
+}
+
+async function enhanceIslandWithKayKit() {
+  const names = ["building_A", "building_C", "building_D", "building_E", "bench", "bush", "streetlight"];
+  const results = await Promise.allSettled(names.map(loadKayKitModel));
+  if (results.some((result) => result.status === "rejected")) {
+    console.warn("部分 KayKit 模型未加载，保留对应程序化模型。");
+  }
+  const buildingForPlace = { mood: "building_A", music: "building_E", art: "building_C", observatory: "building_D" };
+  for (const [placeId, modelName] of Object.entries(buildingForPlace)) {
+    const model = createKayKitInstance(modelName, placeId === "observatory" ? 2.9 : 3.35);
+    const cottage = cottageGroups.get(placeId);
+    if (!model || !cottage) continue;
+    cottage.children.forEach((child) => { child.visible = false; });
+    cottage.add(model);
+  }
+  addKayKitDecoration("bench", -2.25, -0.1, 0.8, Math.PI / 2);
+  addKayKitDecoration("bench", 2.05, -0.45, 0.8, -Math.PI / 2);
+  addKayKitDecoration("bench", -1.45, 3.3, 0.72, Math.PI);
+  for (const [x, z] of [[-2.25, -1.65], [2.1, -1.85], [-2.4, 1.8], [2.25, 1.7], [6.2, 1.25], [-6.5, 1.1]]) {
+    addKayKitDecoration("streetlight", x, z, 2.2);
+  }
+  for (const [x, z] of [[-3.9, -4.6], [-6.9, -2.1], [3.25, -4.7], [6.2, -2.4], [-6.9, 2.8], [5.8, 3.8], [-3.1, 4.6], [2.9, 4.4]]) {
+    addKayKitDecoration("bush", x, z, 0.75, Math.random() * Math.PI);
+  }
 }
 
 function createEasel(parent, x, y, z) {
@@ -477,10 +550,12 @@ function createBearFur(parent, radius, length, count, color) {
 function makeBear() {
   const root = new THREE.Group();
   root.position.set(0, islandSurface(0, 0) + 0.03, 0.03);
+  root.scale.setScalar(1.1);
   island.add(root);
   const body = new THREE.Group(); body.position.y = 0.96; root.add(body);
-  const fur = new THREE.MeshStandardMaterial({ color: "#d97735", roughness: 0.96, metalness: 0, bumpScale: 0.018 });
-  const lightFur = new THREE.MeshStandardMaterial({ color: "#ef984f", roughness: 0.96, bumpScale: 0.018 });
+  const furTexture = createFurTexture();
+  const fur = new THREE.MeshStandardMaterial({ color: "#d97735", roughness: 0.93, metalness: 0, bumpMap: furTexture, bumpScale: 0.035 });
+  const lightFur = new THREE.MeshStandardMaterial({ color: "#ef984f", roughness: 0.93, bumpMap: furTexture, bumpScale: 0.03 });
   const muzzleMat = mat("#ffe0b0", 0.92);
   const noseMat = mat("#55372f", 0.34);
   const eyeMat = new THREE.MeshPhysicalMaterial({ color: "#2d211f", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
@@ -498,6 +573,7 @@ function makeBear() {
     makeMesh(new THREE.SphereGeometry(0.064, 24, 18), mat("#fff9e9", 0.18), headPivot, [x, 0.22, 0.575], { scale: [1.05, 1.12, 0.46] });
     makeMesh(new THREE.SphereGeometry(0.037, 20, 16), eyeMat, headPivot, [x + (x < 0 ? 0.01 : -0.01), 0.22, 0.615], { scale: [0.92, 1.08, 0.55] });
     makeMesh(new THREE.SphereGeometry(0.012, 12, 10), mat("#ffffff", 0.08), headPivot, [x + 0.018, 0.244, 0.639]);
+    makeMesh(new RoundedBoxGeometry(0.16, 0.035, 0.035, 2, 0.015), mat("#9b542f", 0.9), headPivot, [x, 0.37, 0.56], { rotation: [0, 0, x < 0 ? -0.12 : 0.12] });
   }
   for (const x of [-0.39, 0.39]) makeMesh(new THREE.SphereGeometry(0.13, 20, 16), mat("#e78975", 0.9), headPivot, [x, -0.04, 0.52], { scale: [1.15, 0.56, 0.3] });
   makeMesh(new THREE.SphereGeometry(0.29, 28, 22), muzzleMat, headPivot, [0, -0.09, 0.57], { scale: [1, 0.8, 0.62] });
@@ -514,6 +590,10 @@ function makeBear() {
   makeMesh(new THREE.TorusGeometry(0.4, 0.13, 12, 38), mat("#f4c545", 0.84), scarf, [0, 0, 0], { rotation: [Math.PI / 2, 0, 0], scale: [1.02, 1, 0.92] });
   const scarfTail = makeMesh(new RoundedBoxGeometry(0.25, 0.64, 0.14, 4, 0.08), mat("#f0bd3d", 0.85), scarf, [0.23, -0.33, 0.28], { rotation: [0.04, 0, -0.18] });
   scarfTail.castShadow = true;
+  makeMesh(new THREE.SphereGeometry(0.16, 22, 16), mat("#f6ca4e", 0.82), scarf, [0.19, -0.12, 0.36], { scale: [0.85, 1.05, 0.7] });
+  for (let stitch = 0; stitch < 4; stitch += 1) {
+    makeMesh(new RoundedBoxGeometry(0.14, 0.015, 0.012, 1, 0.005), mat("#ffe184", 0.85), scarf, [0.23, -0.23 - stitch * 0.1, 0.36]);
+  }
   const badge = new THREE.Group(); badge.position.set(0.3, -0.16, 0.39); scarf.add(badge);
   makeMesh(new THREE.SphereGeometry(0.19, 28, 22), new THREE.MeshPhysicalMaterial({ color: "#f8cb58", roughness: 0.34, metalness: 0.1, clearcoat: 0.8 }), badge, [0, 0, 0.04]);
   makeMesh(new THREE.SphereGeometry(0.105, 20, 16), mat("#ffeaa0", 0.48), badge, [0, 0, 0.147]);
@@ -542,6 +622,27 @@ function makeBearLimb(parent, x, y, arm, fur, fiberColor) {
     makeMesh(new THREE.SphereGeometry(0.037, 12, 10), mat("#a95d39", 0.9), pivot, [0.08, -length * 0.84, 0.28], { scale: [1, 0.64, 0.4] });
   }
   return pivot;
+}
+
+function createFurTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  const pixels = context.createImageData(128, 128);
+  for (let index = 0; index < pixels.data.length; index += 4) {
+    const value = 100 + Math.floor(Math.random() * 90);
+    pixels.data[index] = value;
+    pixels.data[index + 1] = value;
+    pixels.data[index + 2] = value;
+    pixels.data[index + 3] = 255;
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(5, 5);
+  return texture;
 }
 
 function buildNavmesh() {
@@ -771,6 +872,11 @@ function openFeaturePanel(placeId) {
     hum.textContent = "哼一段，让声音变成线";
     hum.addEventListener("click", () => document.querySelector("#humDialog").showModal());
     tools.append(hum);
+    const generative = document.createElement("button");
+    generative.type = "button";
+    generative.textContent = "生成一幅心情动态画";
+    generative.addEventListener("click", () => window.openGenerativeArt?.());
+    tools.append(generative);
     body.append(tools);
     const zone = document.querySelector("#createZone");
     moveNode(zone, body);
@@ -964,7 +1070,7 @@ function init() {
     resize();
     window.addEventListener("resize", resize, { passive: true });
     requestAnimationFrame(animate);
-    window.setTimeout(() => loadState.classList.add("is-ready"), 500);
+    enhanceIslandWithKayKit().finally(() => loadState.classList.add("is-ready"));
   } catch (error) {
     console.error("心情小岛启动失败。", error);
     loadState.textContent = "小岛加载遇到问题，请刷新页面或换用支持 WebGL 的浏览器。";
