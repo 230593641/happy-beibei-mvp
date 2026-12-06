@@ -1,0 +1,7 @@
+{
+  "envId": "controversial-sole-d0c0e818f4f2f",
+  "$schema": "https://static.cloudbase.net/cli/cloudbaserc.schema.json",
+  "cloudrun": {
+    "name": "happy-beibei-api"
+  }
+}
