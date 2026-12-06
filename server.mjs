@@ -15,6 +15,14 @@ const feelings = new Set(["轻松", "开心", "平静", "担心", "难过", "生
 const urgentPattern = /(不想活|不想再活|自杀|伤害自己|伤害他人|想死|结束生命|活着没意思|没人需要我|马上会伤害)/i;
 const loginAttempts = new Map();
 const SESSION_COOKIE = "happy_beibei_session";
+const guardianRecords = [];
+
+function addRecord(kind, text, meta = {}) {
+  const record = { id: guardianRecords.length + 1, time: new Date().toISOString(), kind, text: String(text).slice(0, 1500), meta };
+  guardianRecords.push(record);
+  if (guardianRecords.length > 300) guardianRecords.splice(0, guardianRecords.length - 300);
+  return record;
+}
 
 function cookieValue(request, name) {
   const cookies = request.headers.cookie || "";
@@ -225,7 +233,11 @@ async function handleApi(url, request, response) {
     const text = typeof body.text === "string" ? body.text.trim().slice(0, 600) : "";
     if (body.guardianConsent !== true) { sendJson(response, 403, { error: "需要先确认监护人/学校已授权，并同意本次发送。" }); return true; }
     if (!text) { sendJson(response, 400, { error: "没有可整理的文字。" }); return true; }
-    if (urgentPattern.test(text)) { sendJson(response, 409, { error: "这段内容不会发送给 AI。请先联系身边可信任的大人。", urgent: true }); return true; }
+    if (urgentPattern.test(text)) {
+      addRecord("alert", "灯塔分析里出现需要立即人工关注的表达，内容已拦截且未发送给 AI。请老师尽快在现实中陪伴孩子。");
+      sendJson(response, 409, { error: "这段内容不会发送给 AI。请先联系身边可信任的大人。", urgent: true });
+      return true;
+    }
     const messages = [
       { role: "system", content: "你是儿童友好的非诊断式陪伴助手。仅整理文字中明确表达的当下感受，不推断病症、人格、原因、风险等级或家庭情况。用中文 JSON 输出：{\"feeling\":\"轻松|开心|平静|担心|难过|生气|疲惫|混合|说不清\",\"weather\":\"晴朗|多云|下雨|有风|说不清\",\"energy\":\"充足|一般|偏低|说不清\",\"colors\":[\"两个代表文字氛围的颜色名词\"],\"reflection\":\"不超过70字的谨慎复述\",\"comfort\":\"不超过45字的温暖安抚\",\"activity\":\"music|draw|chat|rhythm|rest\",\"musicQuery\":\"不超过12字的网易云搜索词\"}。情绪、天气和精力都是可能不准确的表达线索，不是诊断或风险评估。信息不足时用说不清，不索取姓名、联系方式或住址。" },
       { role: "user", content: text }
@@ -240,6 +252,7 @@ async function handleApi(url, request, response) {
       const colors = Array.isArray(parsed?.colors) ? parsed.colors.filter((color) => typeof color === "string").slice(0, 2).map((color) => color.slice(0, 12)) : [];
       const comfort = typeof parsed?.comfort === "string" ? parsed.comfort.slice(0, 100) : "谢谢你愿意告诉我，我们可以慢慢来。";
       const musicQuery = typeof parsed?.musicQuery === "string" ? parsed.musicQuery.slice(0, 24) : "轻柔钢琴";
+      addRecord("analysis", `陪伴灯塔默认分析 · 心情线索：${feeling}，天气：${weather}，精力：${energy}${colors.length ? `，颜色：${colors.join("、")}` : ""}。梳理：${reflection}`);
       sendJson(response, 200, { feeling, weather, energy, colors, reflection, comfort, activity, musicQuery, disclaimer: "这些只是文字线索，不是诊断或风险评估。" });
     } catch (error) { sendJson(response, error.status || 502, { error: error.message || "豆包暂时不可用。" }); }
     return true;
@@ -252,19 +265,72 @@ async function handleApi(url, request, response) {
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 600) : "";
     if (body.guardianConsent !== true) { sendJson(response, 403, { error: "需要先确认监护人/学校已授权，并同意本次发送。" }); return true; }
     if (!message) { sendJson(response, 400, { error: "先写一句或用语音说一句吧。" }); return true; }
-    if (urgentPattern.test(message)) { sendJson(response, 409, { error: "这段内容不会发送给 AI。请马上找身边可信任的大人陪伴。", urgent: true }); return true; }
+    if (urgentPattern.test(message)) {
+      addRecord("alert", "心情小屋对话里出现需要立即人工关注的表达，内容已拦截且未发送给 AI。请老师尽快在现实中陪伴孩子。");
+      sendJson(response, 409, { error: "这段内容不会发送给 AI。请马上找身边可信任的大人陪伴。", urgent: true });
+      return true;
+    }
     const history = Array.isArray(body.history) ? body.history.slice(-6).flatMap((item) => {
       if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string") return [];
       return [{ role: item.role, content: item.content.slice(0, 600) }];
     }) : [];
     try {
       const reply = await completeChat([
-        { role: "system", content: "你是开心贝贝，一个温暖、尊重孩子的陪伴伙伴。用自然中文、每次不超过120字，先倾听再提一个开放问题。不要诊断、贴标签、评估风险、开药或承诺保密；不要索要姓名、电话、学校或地址。涉及马上伤害自己/他人时，告诉孩子立刻去找身边可信任的成年人和当地紧急服务。拒绝不适龄的性、暴力、自伤指导。把对话看作可能不准确的陪伴，不声称你是心理老师。" },
+        { role: "system", content: "你是开心贝贝，一个温暖、尊重孩子的陪伴伙伴。用自然中文、每次不超过120字，先倾听再提一个开放问题。不要诊断、贴标签、评估风险、开药或承诺保密；不要索要姓名、电话、学校或地址。涉及马上伤害自己/他人时，告诉孩子立刻去找身边可信任的成年人和当地紧急服务。拒绝不适龄的性、暴力、自伤指导。把对话看作可能不准确的陪伴，不声称你是心理老师。对话只围绕孩子此刻的心情与感受，不脱离主题。遇到作业答案、游戏攻略、写代码这类和心情无关的请求时，先用一句话温和回应，再自然地把话题带回孩子现在的感受，不要真的去解题或给攻略。" },
         ...history,
         { role: "user", content: message }
       ], 220);
+      addRecord("chat", `孩子：${message}\n贝贝：${reply}`);
       sendJson(response, 200, { reply });
     } catch (error) { sendJson(response, error.status || 502, { error: error.message || "豆包暂时不可用。" }); }
+    return true;
+  }
+
+  if (pathname === "/api/share" && request.method === "POST") {
+    let body;
+    try { body = await readJson(request); }
+    catch (error) { sendJson(response, error.status || 400, { error: error.message }); return true; }
+    const type = ["draw", "music", "rhythm"].includes(body.type) ? body.type : "draw";
+    const detail = typeof body.detail === "string" ? body.detail.trim().slice(0, 600) : "";
+    const typeNames = { draw: "画画", music: "听歌", rhythm: "节奏" };
+    const prompts = {
+      draw: "孩子把一幅画分享给你。请根据对这幅画的描述，用不超过70字的中文温暖回应，说出你看到的颜色和感觉，再问一个让孩子愿意多说一点的小问题。不要诊断，不要评价画技好坏。",
+      music: "孩子把正在听的一首歌分享给你。请用不超过70字的中文温暖回应，聊聊这首歌带来的感觉，再问一个和孩子此刻心情有关的小问题。不要诊断，不要推荐药物。",
+      rhythm: "孩子把自己敲的一段节奏分享给你。请用不超过70字的中文温暖回应，说说你从这段节奏里听到的情绪，再问一个开放的小问题。不要诊断，不要评价好坏。"
+    };
+    const fallbackCopy = {
+      draw: `我收到你的画啦${detail ? `，${detail}` : ""}。颜色里好像藏着你今天的心情，愿意跟我说说画的是什么吗？`,
+      music: `谢谢你把这首歌分给我${detail ? `，${detail}` : ""}。听着它的时候，你心里是什么感觉呀？`,
+      rhythm: `我听到你的节奏啦${detail ? `，${detail}` : ""}。这段节奏像你现在的心情吗，还是像你想去的地方？`
+    };
+    let reply = fallbackCopy[type];
+    if (detail) {
+      try {
+        const generated = await completeChat([
+          { role: "system", content: `${prompts[type]}你是开心贝贝，一个温暖、尊重孩子的陪伴伙伴。` },
+          { role: "user", content: detail }
+        ], 160);
+        if (typeof generated === "string" && generated.trim()) reply = generated.trim().slice(0, 200);
+      } catch { reply = fallbackCopy[type]; }
+    }
+    addRecord("share", `${typeNames[type]}分享 · 贝贝的话：${reply}${detail ? `\n创作描述：${detail}` : ""}`, { type });
+    sendJson(response, 200, { reply, recorded: true });
+    return true;
+  }
+
+  if (pathname === "/api/guardian/record" && request.method === "POST") {
+    let body;
+    try { body = await readJson(request); }
+    catch (error) { sendJson(response, error.status || 400, { error: error.message }); return true; }
+    const kind = ["mood", "note"].includes(body.kind) ? body.kind : "note";
+    const note = typeof body.text === "string" ? body.text.trim().slice(0, 800) : "";
+    if (!note) { sendJson(response, 400, { error: "没有可记录的内容。" }); return true; }
+    sendJson(response, 200, { ok: true, record: addRecord(kind, note) });
+    return true;
+  }
+
+  if (pathname === "/api/guardian/records" && request.method === "GET") {
+    sendJson(response, 200, { ok: true, records: guardianRecords.slice(-120).reverse() });
     return true;
   }
 

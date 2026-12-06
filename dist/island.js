@@ -30,7 +30,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xdcd6c2, 42, 108);
 const camera = new THREE.OrthographicCamera(-15, 15, 15, -15, 0.1, 320);
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1174,7 +1174,7 @@ function enterFeature(placeId) {
   const place = places[placeId];
   if (!place) return;
   if (place.kind === "mood") {
-    if (window.openShare) window.openShare("write");
+    if (window.openMoodChat) window.openMoodChat();
     return;
   }
   if (place.kind === "music") {
@@ -1191,7 +1191,7 @@ function enterFeature(placeId) {
     return;
   }
   if (place.kind === "lighthouse") {
-    document.querySelector("#appointmentOpen")?.click();
+    openFeaturePanel(placeId);
     return;
   }
   if (place.kind === "observatory") openFeaturePanel(placeId);
@@ -1209,7 +1209,7 @@ function restoreNodes() {
     if (!original.parent) continue;
     if (original.next?.parentElement === original.parent) original.parent.insertBefore(node, original.next);
     else original.parent.append(node);
-    if (node.id === "grownupsView") node.hidden = true;
+    if (node.id === "grownupsView" || node.id === "lighthousePanel") node.hidden = true;
     originalLocations.delete(node);
   }
 }
@@ -1223,21 +1223,6 @@ function openFeaturePanel(placeId) {
   document.querySelector("#islandFeatureKicker").textContent = placeId === "observatory" ? "只看主动分享的线索" : "贝贝带你来看看";
 
   if (placeId === "art") {
-    const tools = document.createElement("div"); tools.className = "island-art-tools";
-    const images = document.querySelector("#imageOpen"); const videos = document.querySelector("#videoOpen");
-    if (images) { images.textContent = "看看本机图片"; moveNode(images, tools); }
-    if (videos) { videos.textContent = "从视频留下一格画面"; moveNode(videos, tools); }
-    const hum = document.createElement("button");
-    hum.type = "button";
-    hum.textContent = "哼一段，让声音变成线";
-    hum.addEventListener("click", () => document.querySelector("#humDialog").showModal());
-    tools.append(hum);
-    const generative = document.createElement("button");
-    generative.type = "button";
-    generative.textContent = "生成一幅心情动态画";
-    generative.addEventListener("click", () => window.openGenerativeArt?.());
-    tools.append(generative);
-    body.append(tools);
     const zone = document.querySelector("#createZone");
     moveNode(zone, body);
     requestAnimationFrame(() => window.resizeCanvas?.());
@@ -1248,10 +1233,15 @@ function openFeaturePanel(placeId) {
     moveNode(form, body); form.hidden = false;
 
     requestAnimationFrame(() => document.querySelector("#musicSearchInput")?.focus({ preventScroll: true }));
+  } else if (placeId === "lighthouse") {
+    const lighthouse = document.querySelector("#lighthousePanel");
+    moveNode(lighthouse, body);
+    lighthouse.hidden = false;
+    window.runLighthouseAnalysis?.();
   } else if (placeId === "observatory") {
     const grownups = document.querySelector("#grownupsView");
     moveNode(grownups, body); grownups.hidden = false;
-    window.renderDashboard?.();
+    window.renderGuardian?.();
   }
   if (!panel.open) panel.showModal();
 }
@@ -1307,9 +1297,8 @@ function setupFeatureIntegration() {
   document.querySelector("#rhythmDialog").addEventListener("close", scheduleIslandReturn);
   document.querySelector("#musicTunePlay").addEventListener("click", () => window.playTune?.());
   document.querySelector("#islandFeatureDialog").addEventListener("cancel", (event) => { event.preventDefault(); document.querySelector("#islandFeatureDialog").close(); });
-  document.querySelector("#humDialog").addEventListener("close", scheduleIslandReturn);
   for (const dialog of document.querySelectorAll("dialog.share-dialog")) {
-    if (dialog.id === "accessDialog") continue;
+    if (["accessDialog", "moodDialog", "restartDialog", "chatDialog"].includes(dialog.id)) continue;
     const back = document.createElement("button");
     back.type = "button";
     back.className = "island-return-control";
@@ -1371,7 +1360,7 @@ function addPointerInteraction() {
 function resize() {
   const width = Math.max(1, window.innerWidth), height = Math.max(1, window.innerHeight), aspect = width / height;
   renderer.setSize(width, height, false);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, aspect < 0.72 ? 1.25 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, aspect < 0.72 ? 1.25 : 2));
   if (composer) {
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(width, height);
