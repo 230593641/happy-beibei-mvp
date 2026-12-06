@@ -1,7 +1,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-const model = { weather: "", feeling: "", afterState: "", nextTopic: "", color: "#df876f", strokes: [], activeStroke: null, counts: { shares: 0, weather: {}, modes: {} }, journeys: [], lastJourney: null, chatHistory: [], emotionRequestId: 0, urgent: false, audio: null, recognition: null, toastTimer: 0, scene: "sun", patterns: [], sequence: null, synth: null, fallbackTimer: 0, step: 0, videoUrl: "", uploadedImageData: "", humStream: null, humAudio: null, humFrame: 0, humPoints: [] };
+const model = { weather: "", feeling: "", afterState: "", nextTopic: "", color: "#df876f", strokes: [], activeStroke: null, counts: { shares: 0, weather: {}, modes: {} }, journeys: [], lastJourney: null, chatHistory: [], emotionRequestId: 0, urgent: false, audio: null, recognition: null, toastTimer: 0, scene: "sun", patterns: [], sequence: null, synth: null, fallbackTimer: 0, step: 0, videoUrl: "", localImageUrl: "", humStream: null, humAudio: null, humFrame: 0, humPoints: [] };
 const canvas = $("#moodCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -108,19 +108,19 @@ function concernDetected(text) {
 
 function recommendActivity(feeling, weather) {
   const map = {
-    轻松: ["drawMore", "你选了轻松。想把这份感觉做成一张小星球图卡吗？也可以换别的活动。"],
-    开心: ["drawMore", "你选了开心。可以用颜色做一张自己的绘本图卡，或换一种体验。"],
+    轻松: ["drawMore", "你选了轻松。想在心情画布上画几笔吗？也可以换别的活动。"],
+    开心: ["drawMore", "你选了开心。可以在画布上留下一点颜色，也可以换一种体验。"],
     担心: ["playTune", "你选了担心。也许先听一段慢一点的音乐会比较舒服；不合适就选别的。"],
     难过: ["playTune", "你选了难过。可以先听一段柔和旋律，也可以画画、找老师聊聊。"],
     生气: ["tapRhythm", "你选了生气。要不要试试自己编个节奏？这只是一个可跳过的建议。"],
     疲惫: ["playTune", "你选了疲惫。可以先听一会儿柔和音乐，或什么都不做，安静待一会儿。"],
-    说不清: ["drawMore", "还说不清也没关系。可以先随手做一张图卡，不需要解释它。"]
+    说不清: ["drawMore", "还说不清也没关系。可以先在画布上随手画几笔，不需要解释它。"]
   };
   const weatherMap = { 晴朗: "drawMore", 多云: "tapRhythm", 下雨: "playTune", 有风: "tapRhythm", "说不清": "drawMore" };
   const suggestion = map[feeling];
   const recommended = suggestion?.[0] || weatherMap[weather] || "";
   $$(".comfort-choices button").forEach((button) => button.classList.toggle("recommended", button.id === recommended));
-  return suggestion?.[1] || (weather ? `你选了「${weather}」天气。也许可以先试试${recommended === "playTune" ? "音乐" : recommended === "tapRhythm" ? "节奏" : "绘本图卡"}；也可以挑别的。` : "谢谢你把这一小片心情交给我。可以先听、画、做一段节奏，或找老师聊聊。" );
+  return suggestion?.[1] || (weather ? `你选了「${weather}」天气。也许可以先试试${recommended === "playTune" ? "音乐" : recommended === "tapRhythm" ? "节奏" : "画布"}；也可以挑别的。` : "谢谢你把这一小片心情交给我。可以先听、画、做一段节奏，或找老师聊聊。" );
 }
 
 function submitShare() {
@@ -289,37 +289,25 @@ function stopSequence() {
   $$(".sequencer-cell").forEach((cell) => cell.classList.remove("playing"));
 }
 
-function renderArt() {
-  const mood = model.lastJourney?.feeling || "说不清";
-  const palette = { 轻松: ["#f3d996", "#eaa17f"], 开心: ["#f8d879", "#ee9879"], 担心: ["#b5c5df", "#8e9fbd"], 难过: ["#a6bad5", "#839bbd"], 生气: ["#efaa8d", "#c8796d"], 疲惫: ["#c7bad6", "#8a8aa8"], "说不清": ["#d6c6a9", "#98a99b"] };
-  const [first, second] = palette[mood] || palette["说不清"];
-  $("#artCaption").textContent = `「${mood}」只是你此刻选的词。这里把它变成一张抽象图卡，不分析画作，也不推测你的情绪。`;
-  const photo = model.uploadedImageData ? `<image href="${model.uploadedImageData}" width="720" height="440" preserveAspectRatio="xMidYMid slice"/>` : "";
-  const tint = model.uploadedImageData ? ".50" : "1";
-  $("#artPreview").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 440" role="img" aria-label="心情星球插画"><defs><linearGradient id="art-sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${first}"/><stop offset="1" stop-color="${second}"/></linearGradient><radialGradient id="art-glow"><stop stop-color="#fff8df" stop-opacity=".95"/><stop offset="1" stop-color="#fff8df" stop-opacity="0"/></radialGradient></defs>${photo}<rect width="720" height="440" rx="34" fill="url(#art-sky)" fill-opacity="${tint}"/><circle cx="555" cy="125" r="120" fill="url(#art-glow)"/><path d="M0 316Q120 254 246 310T486 290T720 278V440H0Z" fill="#fff8e9" fill-opacity=".38"/><path d="M0 355Q130 300 267 348T510 328T720 324V440H0Z" fill="#fff8e9" fill-opacity=".48"/><circle cx="366" cy="230" r="87" fill="#fff6df" fill-opacity=".82"/><circle cx="341" cy="215" r="11" fill="#6d665c"/><circle cx="391" cy="215" r="11" fill="#6d665c"/><path d="M348 250Q366 265 384 250" fill="none" stroke="#9b7860" stroke-width="6" stroke-linecap="round"/><circle cx="195" cy="120" r="8" fill="#fff9e6"/><circle cx="490" cy="214" r="6" fill="#fff9e6"/><path d="m155 227 8 18 19 2-14 12 4 19-17-10-17 10 4-19-14-12 19-2z" fill="#fff4d2" fill-opacity=".9"/><text x="360" y="393" text-anchor="middle" fill="#65594f" font-size="25" font-family="sans-serif">我的心情星球 · ${mood}</text></svg>`;
-  if (model.lastJourney) model.lastJourney.activity = "生成心情绘本";
+function clearLocalImage() {
+  if (model.localImageUrl) URL.revokeObjectURL(model.localImageUrl);
+  model.localImageUrl = "";
+  const preview = $("#localImagePreview"); preview.removeAttribute("src"); preview.hidden = true;
+  $("#localImageFile").value = ""; $("#clearLocalImage").hidden = true;
 }
 
-function downloadArt() {
-  const svg = $("#artPreview").querySelector("svg");
-  if (!svg) return;
-  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
-  const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "开心贝贝-心情星球.svg"; link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-}
-
-function loadArtImage(event) {
+function loadLocalImage(event) {
   const file = event.target.files?.[0];
   if (!file) return;
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 8 * 1024 * 1024) {
     event.target.value = ""; showToast("请选择 8 MB 以内的 JPG、PNG 或 WebP 图片。"); return;
   }
-  const reader = new FileReader();
-  reader.onload = () => { model.uploadedImageData = String(reader.result); $("#clearArtImage").hidden = false; renderArt(); };
-  reader.onerror = () => showToast("图片读取失败，请换一张再试。");
-  reader.readAsDataURL(file);
+  if (model.localImageUrl) URL.revokeObjectURL(model.localImageUrl);
+  model.localImageUrl = URL.createObjectURL(file);
+  const preview = $("#localImagePreview"); preview.src = model.localImageUrl; preview.hidden = false;
+  $("#clearLocalImage").hidden = false;
+  if (model.lastJourney) model.lastJourney.activity = "本机图片查看";
 }
-
 function paintHumLine() {
   const canvas = $("#humCanvas"), context = canvas.getContext("2d"), width = canvas.width, height = canvas.height;
   context.clearRect(0, 0, width, height); context.fillStyle = "#fffaf2"; context.fillRect(0, 0, width, height);
@@ -496,19 +484,6 @@ async function sendAIChat() {
   } finally { button.disabled = false; }
 }
 
-async function generateAIArt() {
-  if (!$("#imageAIConsent").checked) { $("#aiArtStatus").textContent = "请先确认监护人/学校授权，并同意本次生成。"; return; }
-  const button = $("#generateAIArt"); button.disabled = true; $("#aiArtStatus").textContent = "正在请豆包创作……"; $("#aiArtImage").hidden = true;
-  try {
-    const response = await fetch("/api/image", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ feeling: model.lastJourney?.feeling || "说不清", guardianConsent: true }) });
-    const payload = await readApiResponse(response);
-    if (!response.ok) throw new Error(payload.error || "豆包生图暂时不可用。");
-    const image = $("#aiArtImage"); image.src = payload.base64 ? `data:image/png;base64,${payload.base64}` : payload.url;
-    image.hidden = false; $("#aiArtStatus").textContent = "图片由豆包生成；可与下方本地模板图卡区分使用。";
-    if (model.lastJourney) model.lastJourney.activity = "豆包生成绘本";
-  } catch (error) { $("#aiArtStatus").textContent = error.message || "豆包生图暂时失败；本地模板图卡仍可使用。"; }
-  finally { button.disabled = false; }
-}
 
 async function checkAIBackend() {
   try {
@@ -516,18 +491,14 @@ async function checkAIBackend() {
     if (!response.ok) throw new Error("后端接口未部署");
     const health = await response.json();
     if (!health.ok) throw new Error("后端接口暂不可用");
-    const chatReady = health.doubaoChatConfigured === true, imageReady = health.doubaoImageConfigured === true;
+    const chatReady = health.doubaoChatConfigured === true;
     $("#guardianAIConsent").disabled = !chatReady; $("#guardianChatConsent").disabled = !chatReady; $("#sendAIChat").disabled = !chatReady;
-    $("#imageAIConsent").disabled = !imageReady; $("#generateAIArt").disabled = !imageReady;
     $("#aiTextStatus").textContent = chatReady ? "豆包对话已配置；仅在监护人/学校授权且你逐次同意时发送。" : "豆包对话未配置：请在本机 .env 设置 API Key 和聊天 Endpoint ID。";
     $("#aiChatStatus").textContent = chatReady ? "每次点击才发送；对话只保存在本页内存。" : "豆包对话未配置，暂时只能使用本地回顾。";
-    $("#aiArtStatus").textContent = imageReady ? "Seedream 已配置；仅发送自选心情词，不发送原图或聊天文字。" : "豆包生图未配置：请在本机 .env 设置 API Key 和生图 Endpoint ID。";
   } catch {
     $("#guardianAIConsent").disabled = true; $("#guardianChatConsent").disabled = true; $("#sendAIChat").disabled = true;
-    $("#imageAIConsent").disabled = true; $("#generateAIArt").disabled = true;
     $("#aiTextStatus").textContent = "当前页面没有 Node 后端 API；公网静态站点不能直接调用豆包。";
     $("#aiChatStatus").textContent = "当前页面没有 Node 后端 API；本地运行 npm start 后才可启用。";
-    $("#aiArtStatus").textContent = "当前页面没有 Node 后端 API；公网静态站点不能直接调用豆包。";
   }
 }
 
@@ -596,9 +567,15 @@ function bindEvents() {
   $("#clearDraw").addEventListener("click", () => { model.strokes = []; paintCanvas(); });
   $("#shareCanvas").addEventListener("click", () => { if (!model.strokes.length) { showToast("先画一笔也可以"); return; } openShare("draw"); });
   $("#playTune").addEventListener("click", () => { if (model.lastJourney) model.lastJourney.activity = "贝贝原创旋律"; playTune(); }); $("#musicOpen").addEventListener("click", playTune);
-  $("#drawMore").addEventListener("click", () => { renderArt(); $("#imageAIConsent").checked = false; $("#aiArtImage").hidden = true; $("#artDialog").showModal(); });
-  $("#artImageFile").addEventListener("change", loadArtImage);
-  $("#clearArtImage").addEventListener("click", () => { model.uploadedImageData = ""; $("#artImageFile").value = ""; $("#clearArtImage").hidden = true; renderArt(); });
+  $("#drawMore").addEventListener("click", () => {
+    if (model.lastJourney) model.lastJourney.activity = "继续在画布创作";
+    closeDialog($("#comfortDialog")); setView("home");
+    setTimeout(() => $("#createZone").scrollIntoView({ behavior: "smooth" }), 30);
+  });
+  $("#imageOpen").addEventListener("click", () => { clearLocalImage(); $("#imageDialog").showModal(); });
+  $("#localImageFile").addEventListener("change", loadLocalImage);
+  $("#clearLocalImage").addEventListener("click", clearLocalImage);
+  $("#imageDialog").addEventListener("close", clearLocalImage);
   const openRhythm = () => { if (!model.patterns.length) chooseScene(model.scene); $("#rhythmDialog").showModal(); };
   $("#tapRhythm").addEventListener("click", () => { if (model.lastJourney) model.lastJourney.activity = "自编节奏"; closeDialog($("#comfortDialog")); openRhythm(); });
   $("#rhythmOpen").addEventListener("click", openRhythm);
@@ -624,8 +601,6 @@ function bindEvents() {
   $("#speakResponse").addEventListener("click", speakResponse);
   $("#humStart").addEventListener("click", startHum); $("#humStop").addEventListener("click", () => stopHum(true));
   $("#humDialog").addEventListener("close", () => stopHum(false));
-  $("#downloadArt").addEventListener("click", downloadArt);
-  $("#generateAIArt").addEventListener("click", generateAIArt);
   $("#followupDictate").addEventListener("click", () => startDictation("#followupText", "#followupVoiceStatus"));
   $("#sendAIChat").addEventListener("click", sendAIChat);
   $("#followupText").addEventListener("input", (event) => { $("#followupCharCount").textContent = `${event.target.value.length} / 600`; });

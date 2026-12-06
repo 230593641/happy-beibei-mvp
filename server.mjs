@@ -51,9 +51,8 @@ function apiBase() {
   return (process.env.ARK_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3").replace(/\/+$/, "");
 }
 
-function apiConfigured(kind) {
-  if (!process.env.ARK_API_KEY) return false;
-  return kind === "chat" ? Boolean(process.env.ARK_CHAT_MODEL) : Boolean(process.env.ARK_IMAGE_MODEL);
+function apiConfigured() {
+  return Boolean(process.env.ARK_API_KEY && process.env.ARK_CHAT_MODEL);
 }
 
 async function fetchJson(url, options, timeoutMs = 30000) {
@@ -65,7 +64,7 @@ async function fetchJson(url, options, timeoutMs = 30000) {
       const payload = JSON.parse(body);
       detail = String(payload.error?.message || payload.message || payload.error || "");
     } catch { detail = ""; }
-    if (/not activated the model/i.test(detail)) detail = "当前账号尚未开通此生图模型；请在火山方舟控制台启用 Seedream，或在本机 .env 切换到已开通的模型 ID。";
+    if (/not activated the model/i.test(detail)) detail = "当前账号尚未开通所选豆包模型；请在火山方舟控制台启用模型，或在本机 .env 切换到已开通的模型 ID。";
     if (process.env.ARK_API_KEY && detail) detail = detail.split(process.env.ARK_API_KEY).join("[已隐藏]");
     const error = new Error(detail ? `上游服务返回 HTTP ${response.status}：${detail.slice(0, 180)}` : `上游服务返回 HTTP ${response.status}`);
     error.status = response.status === 429 ? 429 : 502;
@@ -116,7 +115,7 @@ async function startNeteaseApi() {
 }
 
 async function completeChat(messages, maxTokens = 240) {
-  if (!apiConfigured("chat")) throw Object.assign(new Error("豆包对话服务尚未配置 API Key 和模型 Endpoint ID。"), { status: 503 });
+  if (!apiConfigured()) throw Object.assign(new Error("豆包对话服务尚未配置 API Key 和模型 ID。"), { status: 503 });
   const data = await fetchJson(`${apiBase()}/chat/completions`, {
     method: "POST", headers: arkHeaders(),
     body: JSON.stringify({ model: process.env.ARK_CHAT_MODEL, messages, temperature: 0.3, max_tokens: maxTokens })
@@ -137,8 +136,7 @@ async function handleApi(url, request, response) {
   if (pathname === "/api/health" && request.method === "GET") {
     sendJson(response, 200, {
       ok: true,
-      doubaoChatConfigured: apiConfigured("chat"),
-      doubaoImageConfigured: apiConfigured("image"),
+      doubaoChatConfigured: apiConfigured(),
       neteaseApiBase: process.env.NETEASE_API_BASE || "http://127.0.0.1:3000",
       appointmentMode: "manual-draft",
       familyNotificationMode: "manual-export"
@@ -202,26 +200,6 @@ async function handleApi(url, request, response) {
       ], 220);
       sendJson(response, 200, { reply });
     } catch (error) { sendJson(response, error.status || 502, { error: error.message || "豆包暂时不可用。" }); }
-    return true;
-  }
-
-  if (pathname === "/api/image" && request.method === "POST") {
-    let body;
-    try { body = await readJson(request); }
-    catch (error) { sendJson(response, error.status || 400, { error: error.message }); return true; }
-    if (body.guardianConsent !== true) { sendJson(response, 403, { error: "需要先确认监护人/学校已授权，并同意本次生成。" }); return true; }
-    if (!apiConfigured("image")) { sendJson(response, 503, { error: "豆包生图服务尚未配置 API Key 和 Seedream 模型 Endpoint ID。" }); return true; }
-    const feeling = feelings.has(body.feeling) ? body.feeling : "说不清";
-    const prompt = `创作一张温暖、适龄、卡通绘本风格的抽象心情星球插画。主题颜色和天气意象可以呼应“${feeling}”，但不要呈现文字、诊断、危险行为、真实人物、校徽或可识别的个人信息。画面柔和、友善、适合小学高年级和青春期学生。`;
-    try {
-      const data = await fetchJson(`${apiBase()}/images/generations`, {
-        method: "POST", headers: arkHeaders(),
-        body: JSON.stringify({ model: process.env.ARK_IMAGE_MODEL, prompt, size: process.env.ARK_IMAGE_SIZE || "2K", watermark: true })
-      }, 90000);
-      const image = data.data?.[0];
-      if (!image || (!image.url && !image.b64_json)) throw Object.assign(new Error("豆包没有返回图片。"), { status: 502 });
-      sendJson(response, 200, { url: image.url || "", base64: image.b64_json || "" });
-    } catch (error) { sendJson(response, error.status || 502, { error: error.message || "图片生成暂时失败。" }); }
     return true;
   }
 
