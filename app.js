@@ -141,6 +141,47 @@ function concernDetected(text) {
   return /(不想活|不想再活|自杀|伤害自己|伤害他人|想死|结束生命|活着没意思|没人需要我|马上会伤害)/i.test(text);
 }
 
+const islandWeatherByWeather = { 晴朗: "sunny", 多云: "cloudy", 下雨: "rain", 有风: "windy", 说不清: "cloudy" };
+const islandWeatherByFeeling = { 难过: "rain", 疲惫: "rain", 担心: "rain", 生气: "windy", 轻松: "sunny", 开心: "sunny", 平静: "sunny", 混合: "cloudy", 说不清: "cloudy" };
+function syncIslandWeather(feeling, weather) {
+  const key = islandWeatherByWeather[weather] || islandWeatherByFeeling[feeling];
+  if (key) window.setIslandWeather?.(key);
+}
+
+const comfortPool = ["playTune", "drawMore", "comfortChat", "breatheOpen", "tapRhythm", "generativeArtOpen", "imageOpen", "videoOpen", "appointmentOpen"];
+const comfortPlans = {
+  难过: ["playTune", "breatheOpen", "comfortChat"],
+  疲惫: ["playTune", "breatheOpen", "comfortChat"],
+  担心: ["breatheOpen", "playTune", "drawMore"],
+  生气: ["breatheOpen", "tapRhythm", "playTune"],
+  轻松: ["drawMore", "generativeArtOpen", "tapRhythm"],
+  开心: ["drawMore", "generativeArtOpen", "tapRhythm"],
+  平静: ["drawMore", "generativeArtOpen", "playTune"],
+  混合: ["drawMore", "comfortChat", "playTune"],
+  说不清: ["drawMore", "comfortChat", "playTune"]
+};
+const comfortWeatherPlans = {
+  晴朗: ["drawMore", "generativeArtOpen", "playTune"],
+  多云: ["playTune", "drawMore", "comfortChat"],
+  下雨: ["playTune", "breatheOpen", "comfortChat"],
+  有风: ["breatheOpen", "tapRhythm", "playTune"]
+};
+function applyComfortPlan(feeling, weather, preferredId) {
+  let primary = comfortPlans[feeling] || comfortWeatherPlans[weather] || ["playTune", "drawMore", "comfortChat"];
+  if (preferredId && !primary.includes(preferredId)) primary = [preferredId, ...primary].slice(0, 3);
+  const groups = $$("#comfortDialog .comfort-choices");
+  for (const id of primary) groups[0].append($("#" + id));
+  for (const id of comfortPool) if (!primary.includes(id)) groups[1].append($("#" + id));
+}
+function hideComfortChoices() {
+  $$(".comfort-choices, .comfort-group-title, #comfortMoreWrap, #comfortMoreToggle").forEach((node) => { node.hidden = true; });
+}
+function showComfortChoices() {
+  $$(".comfort-choices, .comfort-group-title, #comfortMoreToggle").forEach((node) => { node.hidden = false; });
+  $("#comfortMoreWrap").hidden = true;
+  $("#comfortMoreToggle").textContent = "看看其他放松方式 ↓";
+}
+
 function recommendActivity(feeling, weather) {
   const map = {
     轻松: ["drawMore", "你选了轻松。想在心情画布上画几笔吗？也可以换别的活动。"],
@@ -154,6 +195,7 @@ function recommendActivity(feeling, weather) {
   const weatherMap = { 晴朗: "drawMore", 多云: "tapRhythm", 下雨: "playTune", 有风: "tapRhythm", "说不清": "drawMore" };
   const suggestion = map[feeling];
   const recommended = suggestion?.[0] || weatherMap[weather] || "";
+  applyComfortPlan(feeling, weather, recommended);
   $$(".comfort-choices button").forEach((button) => button.classList.toggle("recommended", button.id === recommended));
   return suggestion?.[1] || (weather ? `你选了「${weather}」天气。也许可以先试试${recommended === "playTune" ? "音乐" : recommended === "tapRhythm" ? "节奏" : "画布"}；也可以挑别的。` : "谢谢你把这一小片心情交给我。可以先听、画、做一段节奏，或找老师聊聊。" );
 }
@@ -179,11 +221,12 @@ function submitShare() {
   $$('[data-feeling]').forEach((option) => option.classList.remove("selected"));
   $("#shareDialog").close();
   setStage("understand");
+  syncIslandWeather(chosenFeeling, chosenWeather);
   if (danger) {
     setBuddy("support", "谢谢你告诉我。你现在不用一个人面对。");
     $("#comfortTitle").textContent = "谢谢你告诉我";
     $("#comfortCopy").textContent = "现在请先停一下，找身边的老师、家长或你信任的大人陪着你。如果你或别人马上有危险，请立刻告诉附近的大人并联系当地紧急服务。";
-    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; });
+    hideComfortChoices();
     $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
     $(".dialog-later").textContent = "我会去找一位大人";
     $("#comfortDialog").showModal();
@@ -192,7 +235,7 @@ function submitShare() {
     $("#comfortTitle").textContent = "谢谢你愿意分享";
     $("#comfortCopy").textContent = recommendActivity(chosenFeeling, chosenWeather);
     $("#doubaoStatus").textContent = "";
-    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = false; });
+    showComfortChoices();
     $("#finishActivity").hidden = false;
     $("#musicSearchForm").hidden = false;
     $("#musicResults").textContent = "";
@@ -482,6 +525,57 @@ function speakText(text) {
   utterance.lang = "zh-CN"; utterance.rate = .92; window.speechSynthesis.speak(utterance);
 }
 
+function speakPhase(label) {
+  if (!$("#breatheVoice").checked || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(label);
+  utterance.lang = "zh-CN"; utterance.rate = 0.75;
+  window.speechSynthesis.speak(utterance);
+}
+
+const breathePhases = [["吸气", "inhale"], ["屏住", "hold-in"], ["呼气", "exhale"], ["停一停", "hold-out"]];
+
+function startBreathing() {
+  stopBreathing();
+  model.breathe = { step: 0, cycle: 0, timer: 0 };
+  $("#breatheStart").hidden = true;
+  $("#breatheProgress").textContent = "第 0 / 4 轮";
+  const tick = () => {
+    const state = model.breathe;
+    if (!state) return;
+    const [label, phaseClass] = breathePhases[state.step];
+    $("#breathePhase").textContent = label;
+    $("#breatheCircle").className = "breathe-circle " + phaseClass;
+    speakPhase(label);
+    state.step += 1;
+    if (state.step >= breathePhases.length) {
+      state.step = 0; state.cycle += 1;
+      $("#breatheProgress").textContent = `第 ${state.cycle} / 4 轮`;
+      if (state.cycle >= 4) { completeBreathing(); return; }
+    }
+    state.timer = setTimeout(tick, 4000);
+  };
+  tick();
+}
+
+function completeBreathing() {
+  stopBreathing();
+  $("#breathePhase").textContent = "做得很好";
+  $("#breatheProgress").textContent = "4 轮完成啦。有没有比刚才松一点点？";
+  $("#breatheStart").hidden = true;
+  $("#breatheDone").hidden = false;
+  speakPhase("做得很好，有没有比刚才松一点点？");
+}
+
+function stopBreathing() {
+  if (model.breathe?.timer) clearTimeout(model.breathe.timer);
+  model.breathe = null;
+  $("#breatheCircle").className = "breathe-circle";
+  $("#breathePhase").textContent = "准备好了吗";
+  $("#breatheStart").hidden = false;
+  $("#breatheDone").hidden = true;
+}
+
 function renderEmotionInsight(payload) {
   const panel = $("#emotionInsight");
   panel.replaceChildren();
@@ -493,6 +587,8 @@ function renderEmotionInsight(payload) {
   }
   panel.hidden = chips.length === 0;
   const activityButtons = { music: "#playTune", draw: "#drawMore", chat: "#comfortChat", rhythm: "#tapRhythm", rest: "#finishActivity" };
+  applyComfortPlan(payload.feeling, payload.weather, activityButtons[payload.activity]?.slice(1));
+  syncIslandWeather(payload.feeling, payload.weather);
   $$(".comfort-choices button").forEach((button) => button.classList.remove("recommended"));
   $(activityButtons[payload.activity])?.classList.add("recommended");
   if (payload.musicQuery) $("#musicSearchInput").value = payload.musicQuery;
@@ -516,7 +612,7 @@ async function requestEmotionAnalysis(text) {
   } catch (error) {
     if (requestId !== model.emotionRequestId) return;
     if (error.urgent) {
-      model.urgent = true; $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; }); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
+      model.urgent = true; hideComfortChoices(); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
       $("#comfortTitle").textContent = "请先找一位可信任的大人"; $("#comfortCopy").textContent = error.message;
       setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。" ); renderDashboard();
     }
@@ -734,11 +830,12 @@ function finishSession() {
     setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。" );
     $("#comfortTitle").textContent = "请先找一位可信任的大人";
     $("#comfortCopy").textContent = "现在请不要一个人待着。去找老师、家长或你信任的大人陪着你；如果有人马上有危险，请立刻联系附近成人和当地紧急服务。";
-    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; }); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true; $("#comfortDialog").showModal();
+    hideComfortChoices(); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true; $("#comfortDialog").showModal();
   } else {
     const encouragement = { 好一些: "听到你说好一些，真为你开心。谢谢你认真照顾自己的感受。", 差不多: "没有明显变化也可以，能停下来陪自己一会儿已经很好。", 还想有人陪: "希望有人陪的时候，可以把这句话告诉身边可信任的大人。", 说不清: "说不清也没关系，你的感受不需要马上有答案。" };
     const message = encouragement[selectedAfter] || "今天的小小旅程完成啦。谢谢你愿意照顾自己的心情。";
     model.lastJourney = null; setBuddy("happy", message); showToast(message);
+    window.setIslandWeather?.(selectedAfter === "好一些" ? "sunny" : "cloudy", { rainbow: selectedAfter === "好一些" });
   }
 }
 
@@ -782,7 +879,20 @@ function bindEvents() {
   });
   $("#shareGoHum").addEventListener("click", () => { closeDialog($("#shareDialog")); $("#humDialog").showModal(); });
   $("#comfortChat").addEventListener("click", finishActivity);
-  ["#playTune", "#drawMore", "#tapRhythm", "#generativeArtOpen", "#imageOpen", "#videoOpen", "#appointmentOpen"].forEach((selector) => $(selector).addEventListener("click", () => setStage("relax")));
+  $("#comfortMoreToggle").addEventListener("click", () => {
+    const wrap = $("#comfortMoreWrap");
+    wrap.hidden = !wrap.hidden;
+    $("#comfortMoreToggle").textContent = wrap.hidden ? "看看其他放松方式 ↓" : "收起 ↑";
+  });
+  $("#breatheOpen").addEventListener("click", () => { stopBreathing(); $("#breatheDialog").showModal(); });
+  $("#breatheStart").addEventListener("click", startBreathing);
+  $("#breatheDone").addEventListener("click", () => {
+    if (model.lastJourney) model.lastJourney.activity = "箱式呼吸";
+    closeDialog($("#breatheDialog"));
+    finishActivity();
+  });
+  $("#breatheDialog").addEventListener("close", () => { stopBreathing(); window.speechSynthesis?.cancel(); });
+  ["#playTune", "#drawMore", "#tapRhythm", "#generativeArtOpen", "#imageOpen", "#videoOpen", "#appointmentOpen", "#breatheOpen"].forEach((selector) => $(selector).addEventListener("click", () => setStage("relax")));
   $$(".swatch").forEach((button) => button.addEventListener("click", () => { model.color = button.dataset.color; $$(".swatch").forEach((swatch) => swatch.classList.toggle("active", swatch === button)); }));
   canvas.addEventListener("pointerdown", drawStart); canvas.addEventListener("pointermove", drawMove); canvas.addEventListener("pointerup", drawEnd); canvas.addEventListener("pointercancel", drawEnd);
   $("#undoDraw").addEventListener("click", () => { model.strokes.pop(); paintCanvas(); });

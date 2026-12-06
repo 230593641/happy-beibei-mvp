@@ -52,7 +52,8 @@ controls.minZoom = 0.76;
 controls.maxZoom = 1.65;
 controls.target.set(0, 1.0, 0);
 
-scene.add(new THREE.HemisphereLight(0xdcefff, 0x9a7b52, 0.78));
+const hemi = new THREE.HemisphereLight(0xdcefff, 0x9a7b52, 0.78);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe8c2, 3.15);
 sun.position.set(-11, 24, 17);
 sun.castShadow = true;
@@ -67,7 +68,8 @@ scene.add(sun);
 const fill = new THREE.DirectionalLight(0xcfe6ff, 0.34);
 fill.position.set(16, 11, -13);
 scene.add(fill);
-scene.add(createSkyDome());
+const skyDome = createSkyDome();
+scene.add(skyDome);
 scene.environment = buildEnvironmentMap();
 scene.environmentIntensity = 0.42;
 
@@ -92,6 +94,8 @@ let activePlace = "";
 let isTravelling = false;
 let bear;
 let composer = null;
+let bloomPass = null;
+let gradePass = null;
 let pathfinding;
 let zoneId = "happy-beibei-island";
 let navmeshReady = false;
@@ -439,6 +443,13 @@ function createSkyDome() {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
+    uniforms: {
+      uHorizon: { value: new THREE.Color().setRGB(0.796, 0.718, 0.573) },
+      uMid: { value: new THREE.Color().setRGB(0.314, 0.569, 0.745) },
+      uZenith: { value: new THREE.Color().setRGB(0.114, 0.376, 0.604) },
+      uHaze: { value: new THREE.Color().setRGB(0.718, 0.694, 0.612) },
+      uGlow: { value: 1.0 }
+    },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -447,19 +458,21 @@ function createSkyDome() {
       }
     `,
     fragmentShader: `
+      uniform vec3 uHorizon;
+      uniform vec3 uMid;
+      uniform vec3 uZenith;
+      uniform vec3 uHaze;
+      uniform float uGlow;
       varying vec3 vDir;
       void main() {
         float h = vDir.y;
-        vec3 horizon = vec3(0.796, 0.718, 0.573);
-        vec3 mid = vec3(0.314, 0.569, 0.745);
-        vec3 zenith = vec3(0.114, 0.376, 0.604);
-        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.28, max(h, 0.0)));
-        col = mix(col, zenith, smoothstep(0.22, 0.7, h));
-        col = mix(col, vec3(0.718, 0.694, 0.612), smoothstep(0.0, 0.6, -h));
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.28, max(h, 0.0)));
+        col = mix(col, uZenith, smoothstep(0.22, 0.7, h));
+        col = mix(col, uHaze, smoothstep(0.0, 0.6, -h));
         vec3 sunDir = normalize(vec3(-11.0, 24.0, 17.0));
         float glow = pow(max(dot(vDir, sunDir), 0.0), 24.0);
         float halo = pow(max(dot(vDir, sunDir), 0.0), 4.0);
-        col += vec3(1.0, 0.93, 0.78) * glow * 0.6 + vec3(1.0, 0.95, 0.85) * halo * 0.08;
+        col += (vec3(1.0, 0.93, 0.78) * glow * 0.6 + vec3(1.0, 0.95, 0.85) * halo * 0.08) * uGlow;
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -528,7 +541,8 @@ function createComposer() {
   const nextComposer = new EffectComposer(renderer, target);
   nextComposer.setPixelRatio(renderer.getPixelRatio());
   nextComposer.addPass(new RenderPass(scene, camera));
-  nextComposer.addPass(new UnrealBloomPass(new THREE.Vector2(width, height), 0.13, 0.55, 0.9));
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.13, 0.55, 0.9);
+  nextComposer.addPass(bloomPass);
   const GradeShader = {
     uniforms: { tDiffuse: { value: null }, uVignette: { value: 0.6 }, uSaturation: { value: 1.16 } },
     vertexShader: `
@@ -554,7 +568,8 @@ function createComposer() {
       }
     `
   };
-  nextComposer.addPass(new ShaderPass(GradeShader));
+  gradePass = new ShaderPass(GradeShader);
+  nextComposer.addPass(gradePass);
   nextComposer.addPass(new OutputPass());
   return nextComposer;
 }
@@ -581,7 +596,8 @@ function createCloud(x, y, z, scale = 1) {
   const lumps = [[0, 0, 0, 1.1], [-0.88, -0.1, 0.08, 0.78], [0.8, -0.07, -0.06, 0.84], [-0.22, 0.42, 0, 0.76], [0.48, 0.36, 0.05, 0.65]];
   for (const [lx, ly, lz, s] of lumps) makeMesh(new THREE.SphereGeometry(s, 22, 18), cloudMat, group, [lx, ly, lz], { scale: [1.12, 0.9, 0.86], castShadow: false });
   scene.add(group);
-  clouds.push({ group, speed: 0.025 + Math.random() * 0.018, startX: x });
+  const driftSpeed = 0.025 + Math.random() * 0.018;
+  clouds.push({ group, speed: driftSpeed, baseSpeed: driftSpeed, startX: x, mat: cloudMat });
   return group;
 }
 
@@ -1285,6 +1301,7 @@ function setupFeatureIntegration() {
     const placeId = name === "draw" || name === "canvas" ? "art" : name;
     travelTo(placeId);
   };
+  window.setIslandWeather = setIslandWeather;
   window.returnToIsland = returnToIsland;
   window.openIslandRhythm = () => window.openRhythm();
   document.querySelector("#rhythmDialog").addEventListener("close", scheduleIslandReturn);
@@ -1375,9 +1392,159 @@ function resize() {
   updateLabels();
 }
 
+const weatherBaseCloudColor = new THREE.Color("#f1e9d6");
+const weatherRainCloudColor = new THREE.Color("#77808d");
+
+function weatherColor(hex) {
+  const color = new THREE.Color(hex);
+  return [color.r, color.g, color.b];
+}
+
+const weatherStates = {
+  sunny: { fogColor: weatherColor(0xdcd6c2), fogNear: 42, fogFar: 108, hemiSky: weatherColor(0xdcefff), hemiGround: weatherColor(0x9a7b52), hemiI: 0.78, sunColor: weatherColor(0xffe8c2), sunI: 3.15, fillI: 0.34, exposure: 1.16, saturation: 1.16, envIntensity: 0.42, bloom: 0.13, skyHorizon: [0.796, 0.718, 0.573], skyMid: [0.314, 0.569, 0.745], skyZenith: [0.114, 0.376, 0.604], skyHaze: [0.718, 0.694, 0.612], skyGlow: 1.0, rain: 0, cloudSpeed: 1, cloudDark: 0 },
+  cloudy: { fogColor: weatherColor(0xc7c4bb), fogNear: 34, fogFar: 90, hemiSky: weatherColor(0xd3dce4), hemiGround: weatherColor(0x8d7a5c), hemiI: 0.74, sunColor: weatherColor(0xf0ead9), sunI: 1.55, fillI: 0.4, exposure: 1.1, saturation: 1.0, envIntensity: 0.4, bloom: 0.1, skyHorizon: [0.72, 0.71, 0.67], skyMid: [0.53, 0.58, 0.65], skyZenith: [0.4, 0.46, 0.56], skyHaze: [0.7, 0.69, 0.66], skyGlow: 0.35, rain: 0, cloudSpeed: 1.5, cloudDark: 0.3 },
+  rain: { fogColor: weatherColor(0x9ea7ae), fogNear: 26, fogFar: 72, hemiSky: weatherColor(0xaebbc6), hemiGround: weatherColor(0x6b6152), hemiI: 0.68, sunColor: weatherColor(0xcdd6e0), sunI: 0.9, fillI: 0.44, exposure: 1.02, saturation: 0.86, envIntensity: 0.36, bloom: 0.07, skyHorizon: [0.55, 0.58, 0.61], skyMid: [0.42, 0.46, 0.52], skyZenith: [0.31, 0.35, 0.42], skyHaze: [0.55, 0.57, 0.6], skyGlow: 0.12, rain: 1, cloudSpeed: 1.1, cloudDark: 0.55 },
+  windy: { fogColor: weatherColor(0xd3b49c), fogNear: 36, fogFar: 96, hemiSky: weatherColor(0xf2d9c2), hemiGround: weatherColor(0x8c6a51), hemiI: 0.72, sunColor: weatherColor(0xffcd96), sunI: 2.4, fillI: 0.5, exposure: 1.14, saturation: 1.2, envIntensity: 0.42, bloom: 0.16, skyHorizon: [0.93, 0.66, 0.45], skyMid: [0.55, 0.45, 0.6], skyZenith: [0.25, 0.24, 0.45], skyHaze: [0.8, 0.68, 0.58], skyGlow: 1.3, rain: 0, cloudSpeed: 3.2, cloudDark: 0.15 }
+};
+
+let weatherNow = null;
+let weatherGoal = weatherStates.sunny;
+let rainPoints = null;
+let rainbowMesh = null;
+let rainbowUntil = 0;
+
+function createRain() {
+  const count = 700;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    positions[i * 3] = (Math.random() - 0.5) * 60;
+    positions[i * 3 + 1] = Math.random() * 26;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 60;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({ color: 0xc9dae6, size: 0.1, transparent: true, opacity: 0, depthWrite: false });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  points.visible = false;
+  return points;
+}
+
+function createRainbow() {
+  const geometry = new THREE.TorusGeometry(30, 2.4, 10, 96, Math.PI);
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+    uniforms: { uOpacity: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uOpacity;
+      vec3 palette(float t) {
+        vec3 c = mix(vec3(0.88, 0.30, 0.30), vec3(0.96, 0.66, 0.28), smoothstep(0.0, 0.22, t));
+        c = mix(c, vec3(0.97, 0.91, 0.47), smoothstep(0.22, 0.42, t));
+        c = mix(c, vec3(0.42, 0.76, 0.44), smoothstep(0.42, 0.62, t));
+        c = mix(c, vec3(0.36, 0.62, 0.90), smoothstep(0.62, 0.82, t));
+        return mix(c, vec3(0.62, 0.47, 0.85), smoothstep(0.82, 1.0, t));
+      }
+      void main() {
+        float band = clamp(vUv.y, 0.0, 1.0);
+        float edge = smoothstep(0.0, 0.18, band) * smoothstep(1.0, 0.82, band);
+        gl_FragColor = vec4(palette(band), uOpacity * edge * 0.7);
+      }
+    `
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(-14, 1.5, -58);
+  mesh.visible = false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function applyWeatherState(s) {
+  scene.fog.color.setRGB(s.fogColor[0], s.fogColor[1], s.fogColor[2]);
+  scene.fog.near = s.fogNear; scene.fog.far = s.fogFar;
+  hemi.color.setRGB(s.hemiSky[0], s.hemiSky[1], s.hemiSky[2]);
+  hemi.groundColor.setRGB(s.hemiGround[0], s.hemiGround[1], s.hemiGround[2]);
+  hemi.intensity = s.hemiI;
+  sun.color.setRGB(s.sunColor[0], s.sunColor[1], s.sunColor[2]);
+  sun.intensity = s.sunI;
+  fill.intensity = s.fillI;
+  renderer.toneMappingExposure = s.exposure;
+  scene.environmentIntensity = s.envIntensity;
+  const uniforms = skyDome.material.uniforms;
+  uniforms.uHorizon.value.setRGB(s.skyHorizon[0], s.skyHorizon[1], s.skyHorizon[2]);
+  uniforms.uMid.value.setRGB(s.skyMid[0], s.skyMid[1], s.skyMid[2]);
+  uniforms.uZenith.value.setRGB(s.skyZenith[0], s.skyZenith[1], s.skyZenith[2]);
+  uniforms.uHaze.value.setRGB(s.skyHaze[0], s.skyHaze[1], s.skyHaze[2]);
+  uniforms.uGlow.value = s.skyGlow;
+  if (bloomPass) bloomPass.strength = s.bloom;
+  if (gradePass) gradePass.uniforms.uSaturation.value = s.saturation;
+  for (const cloud of clouds) {
+    cloud.speed = cloud.baseSpeed * s.cloudSpeed;
+    cloud.mat?.color.copy(weatherBaseCloudColor).lerp(weatherRainCloudColor, s.cloudDark);
+  }
+}
+
+function initWeather() {
+  weatherNow = structuredClone(weatherStates.sunny);
+  rainPoints = createRain();
+  scene.add(rainPoints);
+  rainbowMesh = createRainbow();
+  scene.add(rainbowMesh);
+  applyWeatherState(weatherNow);
+}
+
+function setIslandWeather(key, options = {}) {
+  if (!weatherStates[key]) return;
+  weatherGoal = weatherStates[key];
+  if (options.rainbow) rainbowUntil = performance.now() + 24000;
+}
+
+function updateRain(dt) {
+  const amount = weatherNow.rain;
+  rainPoints.visible = amount > 0.02;
+  rainPoints.material.opacity = amount * 0.6;
+  if (!rainPoints.visible) return;
+  const position = rainPoints.geometry.attributes.position;
+  for (let i = 0; i < position.count; i += 1) {
+    let y = position.getY(i) - (11 + (i % 6)) * dt;
+    let x = position.getX(i) + 2.4 * dt;
+    if (y < -1) y = 24 + Math.random() * 3;
+    if (x > 30) x = -30;
+    position.setY(i, y); position.setX(i, x);
+  }
+  position.needsUpdate = true;
+}
+
+function updateWeather(dt, now) {
+  if (!weatherNow) return;
+  const k = Math.min(1, dt * 0.085);
+  const next = {};
+  for (const key of Object.keys(weatherNow)) {
+    const a = weatherNow[key], b = weatherGoal[key];
+    next[key] = typeof a === "number" ? a + (b - a) * k : a.map((value, index) => value + (b[index] - value) * k);
+  }
+  weatherNow = next;
+  applyWeatherState(weatherNow);
+  updateRain(dt);
+  const rainbowTarget = now < rainbowUntil ? 1 : 0;
+  const uniform = rainbowMesh.material.uniforms.uOpacity;
+  uniform.value += (rainbowTarget - uniform.value) * Math.min(1, dt * 0.4);
+  rainbowMesh.visible = uniform.value > 0.01;
+}
+
 function animate(time) {
   requestAnimationFrame(animate);
   TWEEN.update(time);
+  const delta = Math.min(0.05, (time - (animate.previousTime ?? time)) * 0.001);
+  animate.previousTime = time;
+  updateWeather(delta, time);
   controls.update();
   const seconds = time * 0.001;
   sea.material.uniforms.uTime.value = seconds;
@@ -1417,6 +1584,7 @@ function init() {
   try {
     composer = createComposer();
     createNavAndBuildings();
+    initWeather();
     setupFeatureIntegration();
     addPointerInteraction();
     resize();
