@@ -30,17 +30,37 @@
       </a>
       <span class="island-world-note"><i></i> 一座会回应你的岛</span>
     </div>
+    <div id="journeySteps" class="journey-steps" aria-label="今天的旅程进度">
+      <span data-stage="greet" class="is-current"><i>1</i>打招呼</span>
+      <span data-stage="share"><i>2</i>说说心情</span>
+      <span data-stage="understand"><i>3</i>贝贝懂你</span>
+      <span data-stage="relax"><i>4</i>放松一下</span>
+      <span data-stage="followup"><i>5</i>再聊一聊</span>
+      <span data-stage="done"><i>6</i>好一些吗</span>
+    </div>
     <div id="islandLabels" class="island-labels" aria-label="小岛地点">
-      <button class="island-label" data-island-place="mood" type="button"><b>心情小屋</b><small>聊聊此刻的心情</small></button>
-      <button class="island-label" data-island-place="music" type="button"><b>音乐小屋</b><small>听歌 · 找一首喜欢的旋律</small></button>
-      <button class="island-label" data-island-place="art" type="button"><b>涂鸦画室</b><small>把心情画成颜色</small></button>
-      <button class="island-label" data-island-place="rhythm" type="button"><b>节奏码头</b><small>敲一段自己的节拍</small></button>
-      <button class="island-label" data-island-place="lighthouse" type="button"><b>陪伴灯塔</b><small>找到可信任的大人</small></button>
-      <button class="island-label" data-island-place="observatory" type="button"><b>守护者小站</b><small>查看脱敏陪伴卡</small></button>
+      <button class="island-label" data-island-place="mood" type="button"><b>心情小屋</b><small>第1步 · 说说此刻的心情</small></button>
+      <button class="island-label" data-island-place="music" type="button"><b>音乐小屋</b><small>第4步 · 听一首安抚的歌</small></button>
+      <button class="island-label" data-island-place="art" type="button"><b>涂鸦画室</b><small>第4步 · 把心情画成颜色</small></button>
+      <button class="island-label" data-island-place="rhythm" type="button"><b>节奏码头</b><small>第4步 · 音乐节奏小游戏</small></button>
+      <button class="island-label" data-island-place="lighthouse" type="button"><b>陪伴灯塔</b><small>第4步 · 预约心理老师</small></button>
+      <button class="island-label" data-island-place="observatory" type="button"><b>守护者小站</b><small>老师家长 · 脱敏陪伴卡</small></button>
     </div>
     <div id="islandBuddyBubble" class="island-buddy-bubble" aria-live="polite">嗨，我是开心贝贝。见到你真好，今天我会陪着你。</div>
     <div class="island-bottomline"><span>点一个地点，贝贝会沿着小路带你过去</span><span class="island-live"><i></i> 小岛正在呼吸</span></div>
     <div id="islandLoadState" class="island-load-state" role="status">正在搭起心情小岛…</div>
+    <div id="greetingOverlay" class="greeting-overlay" role="dialog" aria-modal="true" aria-label="贝贝的开场问候">
+      <div class="greeting-card">
+        <div class="greeting-bear" aria-hidden="true">
+          <span class="gb-ear gb-ear-l"></span><span class="gb-ear gb-ear-r"></span>
+          <span class="gb-face"><i class="gb-eye gb-eye-l"></i><i class="gb-eye gb-eye-r"></i><i class="gb-cheek gb-cheek-l"></i><i class="gb-cheek gb-cheek-r"></i><i class="gb-nose"></i><i class="gb-smile"></i></span>
+          <span class="gb-scarf"></span><span class="gb-arm gb-arm-l"></span><span class="gb-arm gb-arm-r"></span>
+        </div>
+        <p class="greeting-line" id="greetingLine">嗨，我是开心贝贝！</p>
+        <p class="greeting-sub">我们一起做一段小小的心情旅程：先说说你的感受，再挑一件喜欢的事一起做，最后我会问问你有没有好一点。</p>
+        <button id="greetingStart" class="button button-warm greeting-start" type="button">牵着贝贝出发 <span>→</span></button>
+      </div>
+    </div>
   </section>
 
   <div class="app-frame" aria-hidden="true">
@@ -113,9 +133,9 @@
   </section>
 <dialog id="accessDialog" class="share-dialog activity-dialog"><span class="dialog-kicker">陪伴者访问</span><h2>输入老师或监护人提供的访问码</h2><p>此线上演示仅供已获授权的体验者使用。访问码由负责的成年人单独提供。</p><form id="accessForm"><label class="field-label" for="accessCode">访问码</label><input id="accessCode" type="password" autocomplete="current-password" maxlength="120" required><button id="accessSubmit" class="button button-warm" type="submit">进入体验</button></form><p id="accessStatus" class="dialog-privacy" aria-live="polite"></p></dialog>
 
-  <dialog id="shareDialog" class="share-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="dialog-kicker">和贝贝说说</span><h2 id="dialogTitle">此刻的心里，像什么天气？</h2><p id="dialogPrompt">写一句也好，只有几个字也好。这里不需要标准答案。</p><textarea id="shareText" rows="4" maxlength="600" placeholder="想到什么，就写什么……"></textarea><div class="dialog-tools"><button id="dictateButton" class="tool-button" type="button">🎙 用语音输入</button><span id="voiceStatus" aria-live="polite"></span><span id="charCount">0 / 600</span></div><div class="dialog-weather"><span>也可以选个天气</span><div class="weather-mini"><button data-weather="晴朗" data-emoji="☀️">☀️</button><button data-weather="多云" data-emoji="⛅">⛅</button><button data-weather="下雨" data-emoji="🌧️">🌧️</button><button data-weather="有风" data-emoji="🍃">🍃</button><button data-weather="说不清" data-emoji="☁️">☁️</button></div></div><label class="ai-consent"><input id="guardianAIConsent" type="checkbox" disabled>监护人/学校已授权使用豆包；我同意把本次文字发给豆包API整理情绪线索。AI服务按其自身隐私政策处理，不发送画作或原始录音。</label><small id="aiTextStatus" class="api-status" aria-live="polite">正在检查豆包服务配置……</small><button id="submitShare" class="button button-warm dialog-submit">分享给贝贝 <span>→</span></button><p class="dialog-privacy">默认仅在本页处理。未勾选授权时，文字不会发送给豆包。</p></dialog>
+  <dialog id="shareDialog" class="share-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="dialog-kicker">和贝贝说说</span><h2 id="dialogTitle">此刻的心里，像什么天气？</h2><p id="dialogPrompt">写一句也好，只有几个字也好。这里不需要标准答案。</p><textarea id="shareText" rows="4" maxlength="600" placeholder="想到什么，就写什么……"></textarea><div class="dialog-tools"><button id="dictateButton" class="tool-button" type="button">🎙 用语音输入</button><button id="shareVoiceChat" class="tool-button" type="button">💬 直接语音对话</button><button id="shareGoDraw" class="tool-button" type="button">🎨 画一画再提交</button><button id="shareGoHum" class="tool-button" type="button">〰 哼唱一段</button><span id="voiceStatus" aria-live="polite"></span><span id="charCount">0 / 600</span></div><div id="shareChatReply" class="chat-reply" aria-live="polite" hidden></div><div class="dialog-weather"><span>也可以选个天气</span><div class="weather-mini"><button data-weather="晴朗" data-emoji="☀️">☀️</button><button data-weather="多云" data-emoji="⛅">⛅</button><button data-weather="下雨" data-emoji="🌧️">🌧️</button><button data-weather="有风" data-emoji="🍃">🍃</button><button data-weather="说不清" data-emoji="☁️">☁️</button></div></div><label class="ai-consent"><input id="guardianAIConsent" type="checkbox" disabled>监护人/学校已授权使用豆包；我同意把本次文字发给豆包API整理情绪线索。AI服务按其自身隐私政策处理，不发送画作或原始录音。</label><small id="aiTextStatus" class="api-status" aria-live="polite">正在检查豆包服务配置……</small><button id="submitShare" class="button button-warm dialog-submit">分享给贝贝 <span>→</span></button><p class="dialog-privacy">默认仅在本页处理。未勾选授权时，文字不会发送给豆包。</p></dialog>
 
-  <dialog id="comfortDialog" class="share-dialog comfort-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="comfort-illustration">🌤️</span><span class="dialog-kicker">先做一件让自己舒服一点的小事</span><h2 id="comfortTitle">谢谢你愿意分享</h2><p id="comfortCopy">我们可以先听一段音乐、在画布上画几笔，或者找一位老师聊聊。</p><p id="doubaoStatus" class="dialog-privacy" aria-live="polite"></p><div id="emotionInsight" class="emotion-insight" aria-live="polite" hidden></div><button class="tool-button speak-response" id="speakResponse" type="button">🔊 让贝贝念出来</button><div class="comfort-choices"><button id="playTune"><span>♫</span><b>听一段匹配的音乐</b><small id="musicHint">先从贝贝原创声景开始，也可搜索网易云</small></button><button id="drawMore"><span>✿</span><b>继续在画布上画</b><small>让颜色和线条替你表达</small></button><button id="generativeArtOpen"><span>🎨</span><b>生成一幅心情动态画</b><small>让颜色和线条随呼吸流动，可下载作品</small></button><button id="imageOpen"><span>🖼️</span><b>看看本机图片</b><small>只在本机查看，不上传、不分析</small></button><button id="tapRhythm"><span>🥁</span><b>编一段自己的节奏</b><small>选择声景、编辑音符、跟着呼吸</small></button><button id="videoOpen"><span>🎞️</span><b>从视频里取一帧</b><small>只在本机打开视频，不会上传</small></button><button id="appointmentOpen"><span>☕</span><b>预约心理老师</b><small>先看联系方法，不会自动发送信息</small></button></div><form id="musicSearchForm" class="music-search"><label for="musicSearchInput">也可以搜一首网易云歌曲</label><div><input id="musicSearchInput" maxlength="60" placeholder="例如：轻柔钢琴" autocomplete="off"><button class="button button-quiet" type="submit">搜索</button></div><small>需要本机运行开源 NeteaseCloudMusicApi（默认 3000 端口）；只会发送你输入的歌名。</small><div id="musicResults" aria-live="polite"></div></form><button class="button button-quiet dialog-later" id="finishActivity" data-close>我做好啦，继续聊聊</button><p class="dialog-privacy">这是陪伴与创作建议，不是诊断。若你此刻不安全，请马上找身边可信任的大人。</p></dialog>
+  <dialog id="comfortDialog" class="share-dialog comfort-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="comfort-illustration">🌤️</span><span class="dialog-kicker">先做一件让自己舒服一点的小事</span><h2 id="comfortTitle">谢谢你愿意分享</h2><p id="comfortCopy">我们可以先听一段音乐、在画布上画几笔，或者找一位老师聊聊。</p><p id="doubaoStatus" class="dialog-privacy" aria-live="polite"></p><div id="emotionInsight" class="emotion-insight" aria-live="polite" hidden></div><button class="tool-button speak-response" id="speakResponse" type="button">🔊 让贝贝念出来</button><p class="comfort-group-title">贝贝推荐 · 先做一件安抚心情的小事</p><div class="comfort-choices"><button id="playTune"><span>♫</span><b>听一段匹配的音乐</b><small id="musicHint">先从贝贝原创声景开始，也可搜索网易云</small></button><button id="drawMore"><span>✿</span><b>继续在画布上画</b><small>让颜色和线条替你表达</small></button><button id="comfortChat"><span>💬</span><b>和贝贝聊聊天</b><small>打字或语音对话都可以</small></button></div><p class="comfort-group-title">你还希望怎么样放松？</p><div class="comfort-choices"><button id="generativeArtOpen"><span>🎨</span><b>生成一幅心情动态画</b><small>让颜色和线条随呼吸流动，可下载作品</small></button><button id="tapRhythm"><span>🥁</span><b>音乐节奏小游戏</b><small>选择声景、编辑音符、跟着呼吸</small></button><button id="imageOpen"><span>🖼️</span><b>上传图片看一看</b><small>只在本机查看，不上传、不分析</small></button><button id="videoOpen"><span>🎞️</span><b>从视频里取一帧</b><small>只在本机打开视频，不会上传</small></button><button id="appointmentOpen"><span>☕</span><b>预约心理老师</b><small>先看联系方法，不会自动发送信息</small></button></div><form id="musicSearchForm" class="music-search"><label for="musicSearchInput">也可以搜一首网易云歌曲</label><div><input id="musicSearchInput" maxlength="60" placeholder="例如：轻柔钢琴" autocomplete="off"><button class="button button-quiet" type="submit">搜索</button></div><small>需要本机运行开源 NeteaseCloudMusicApi（默认 3000 端口）；只会发送你输入的歌名。</small><div id="musicResults" aria-live="polite"></div></form><button class="button button-quiet dialog-later" id="finishActivity" data-close>我做好啦，继续聊聊</button><p class="dialog-privacy">这是陪伴与创作建议，不是诊断。若你此刻不安全，请马上找身边可信任的大人。</p></dialog>
 
   <dialog id="imageDialog" class="share-dialog activity-dialog"><button class="dialog-close" data-close aria-label="关闭">×</button><span class="dialog-kicker">本地图片 · 美育表达</span><h2>选一张你喜欢的图片看看</h2><p>图片只在本机打开，不上传、不做情绪分析，也不会生成新图片。</p><input id="localImageFile" type="file" accept="image/png,image/jpeg,image/webp"><img id="localImagePreview" class="local-image-preview" alt="本机选择的图片" hidden><button class="tool-button" id="clearLocalImage" type="button" hidden>移除图片</button></dialog>
 

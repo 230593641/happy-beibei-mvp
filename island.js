@@ -896,32 +896,6 @@ function buildVillage() {
   }
 }
 
-function createBearFur(parent, radius, length, count, color) {
-  const geometry = new THREE.ConeGeometry(radius, length, 3, 1);
-  geometry.translate(0, length * 0.42, 0);
-  const material = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
-  const strands = new THREE.InstancedMesh(geometry, material, count);
-  const dummy = new THREE.Object3D();
-  const up = new THREE.Vector3(0, 1, 0);
-  const seed = Math.random() * Math.PI * 2;
-  for (let i = 0; i < count; i += 1) {
-    const y = 1 - (i / (count - 1)) * 2;
-    const ring = Math.sqrt(1 - y * y);
-    const theta = Math.PI * (3 - Math.sqrt(5)) * i + seed;
-    const normal = new THREE.Vector3(Math.cos(theta) * ring, y, Math.sin(theta) * ring);
-    dummy.position.copy(normal).multiplyScalar(0.99);
-    dummy.quaternion.setFromUnitVectors(up, normal);
-    const s = 0.62 + (i % 7) * 0.075;
-    dummy.scale.set(s, s, s);
-    dummy.updateMatrix(); strands.setMatrixAt(i, dummy.matrix);
-  }
-  strands.instanceMatrix.needsUpdate = true;
-  strands.frustumCulled = false;
-  strands.castShadow = true;
-  parent.add(strands);
-  return strands;
-}
-
 function makeBear() {
   const root = new THREE.Group();
   root.position.set(0, islandSurface(0, 0) + 0.03, 0.03);
@@ -934,15 +908,12 @@ function makeBear() {
   const muzzleMat = mat("#fbe9cf", 0.92);
   const noseMat = mat("#4c3327", 0.34);
   const eyeMat = new THREE.MeshPhysicalMaterial({ color: "#2d211f", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const bodyMesh = makeMesh(new THREE.SphereGeometry(0.67, 42, 34), fur, body, [0, 0.03, 0], { scale: [0.82, 1.05, 0.72] });
-  createBearFur(bodyMesh, 0.018, 0.042, 920, "#dd7a33");
+  makeMesh(new THREE.SphereGeometry(0.67, 42, 34), fur, body, [0, 0.03, 0], { scale: [0.82, 1.05, 0.72] });
   const headPivot = new THREE.Group(); headPivot.position.set(0, 0.83, 0.06); body.add(headPivot);
   const head = makeMesh(new THREE.SphereGeometry(0.67, 48, 36), lightFur, headPivot, [0, 0.18, 0], { scale: [1.03, 0.96, 0.88] });
-  createBearFur(head, 0.016, 0.04, 1120, "#f5a860");
   for (const x of [-0.48, 0.48]) {
-    const ear = makeMesh(new THREE.SphereGeometry(0.27, 30, 22), fur, headPivot, [x, 0.7, 0.04], { scale: [0.82, 0.9, 0.62] });
+    makeMesh(new THREE.SphereGeometry(0.27, 30, 22), fur, headPivot, [x, 0.7, 0.04], { scale: [0.82, 0.9, 0.62] });
     makeMesh(new THREE.SphereGeometry(0.14, 22, 16), mat("#e8a08a", 0.94), headPivot, [x, 0.71, 0.195], { scale: [0.82, 0.92, 0.35] });
-    createBearFur(ear, 0.012, 0.032, 130, "#dd7a33");
   }
   for (const x of [-0.25, 0.25]) {
     makeMesh(new THREE.SphereGeometry(0.064, 24, 18), mat("#fff9e9", 0.18), headPivot, [x, 0.22, 0.575], { scale: [1.05, 1.12, 0.46] });
@@ -956,10 +927,10 @@ function makeBear() {
   const mouth = new THREE.Group(); mouth.position.set(0, -0.22, 0.72); headPivot.add(mouth);
   makeMesh(new THREE.TorusGeometry(0.1, 0.018, 6, 18, Math.PI), mat("#754b3a", 0.88), mouth, [0, 0, 0], { rotation: [0, 0, Math.PI] });
 
-  const leftArm = makeBearLimb(body, -0.48, 0.35, true, fur, "#dd7a33");
-  const rightArm = makeBearLimb(body, 0.48, 0.35, true, fur, "#dd7a33");
-  const leftLeg = makeBearLimb(root, -0.26, 0.48, false, fur, "#dd7a33");
-  const rightLeg = makeBearLimb(root, 0.26, 0.48, false, fur, "#dd7a33");
+  const leftArm = makeBearLimb(body, -0.48, 0.35, true, fur);
+  const rightArm = makeBearLimb(body, 0.48, 0.35, true, fur);
+  const leftLeg = makeBearLimb(root, -0.26, 0.48, false, fur);
+  const rightLeg = makeBearLimb(root, 0.26, 0.48, false, fur);
 
   const scarf = new THREE.Group(); scarf.position.set(0, 0.24, 0); body.add(scarf);
   makeMesh(new THREE.TorusGeometry(0.4, 0.13, 12, 38), mat("#f4c545", 0.84), scarf, [0, 0, 0], { rotation: [Math.PI / 2, 0, 0], scale: [1.02, 1, 0.92] });
@@ -979,18 +950,16 @@ function makeBear() {
   }
 
   const tail = makeMesh(new THREE.SphereGeometry(0.22, 20, 16), lightFur, body, [0, -0.05, -0.62], { scale: [0.84, 0.9, 0.8] });
-  createBearFur(tail, 0.012, 0.03, 100, "#f5a860");
   root.userData = { body, headPivot, leftArm, rightArm, leftLeg, rightLeg, idleY: root.position.y, walking: false, gesture: "idle", contact: addContactShadow(root.position.x, root.position.z, 0.85, 0.32) };
   return root;
 }
 
-function makeBearLimb(parent, x, y, arm, fur, fiberColor) {
+function makeBearLimb(parent, x, y, arm, fur) {
   const pivot = new THREE.Group(); pivot.position.set(x, y, arm ? 0.04 : 0);
   const pivotParent = arm ? parent : parent;
   pivotParent.add(pivot);
   const length = arm ? 0.69 : 0.58;
-  const capsule = makeMesh(new THREE.CapsuleGeometry(arm ? 0.2 : 0.23, arm ? 0.29 : 0.24, 7, 16), fur, pivot, [0, -length * 0.43, 0], { scale: [1, 1, 0.9] });
-  createBearFur(capsule, 0.012, 0.032, arm ? 210 : 190, fiberColor);
+  makeMesh(new THREE.CapsuleGeometry(arm ? 0.2 : 0.23, arm ? 0.29 : 0.24, 7, 16), fur, pivot, [0, -length * 0.43, 0], { scale: [1, 1, 0.9] });
   makeMesh(new THREE.SphereGeometry(arm ? 0.205 : 0.25, 22, 16), fur, pivot, [0, -length * 0.82, arm ? 0.055 : 0.1], { scale: [1.03, 0.9, 1.12] });
   if (!arm) {
     makeMesh(new THREE.SphereGeometry(0.037, 12, 10), mat("#a95d39", 0.9), pivot, [-0.08, -length * 0.84, 0.28], { scale: [1, 0.64, 0.4] });

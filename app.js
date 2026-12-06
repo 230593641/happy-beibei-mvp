@@ -1,7 +1,7 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-const model = { weather: "", feeling: "", afterState: "", nextTopic: "", color: "#df876f", strokes: [], activeStroke: null, counts: { shares: 0, weather: {}, modes: {} }, journeys: [], lastJourney: null, chatHistory: [], emotionRequestId: 0, urgent: false, audio: null, recognition: null, toastTimer: 0, scene: "sun", patterns: [], sequence: null, synth: null, fallbackTimer: 0, step: 0, videoUrl: "", localImageUrl: "", humStream: null, humAudio: null, humFrame: 0, humPoints: [] };
+const model = { stage: "greet", weather: "", feeling: "", afterState: "", nextTopic: "", color: "#df876f", strokes: [], activeStroke: null, counts: { shares: 0, weather: {}, modes: {} }, journeys: [], lastJourney: null, chatHistory: [], emotionRequestId: 0, urgent: false, audio: null, recognition: null, toastTimer: 0, scene: "sun", patterns: [], sequence: null, synth: null, fallbackTimer: 0, step: 0, videoUrl: "", localImageUrl: "", humStream: null, humAudio: null, humFrame: 0, humPoints: [] };
 const canvas = $("#moodCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -15,6 +15,36 @@ function setBuddy(state, message) {
   $("#buddyLine").textContent = message;
   const islandBubble = $("#islandBuddyBubble");
   if (islandBubble) islandBubble.textContent = message;
+}
+
+const stageOrder = ["greet", "share", "understand", "relax", "followup", "done"];
+function setStage(stage) {
+  model.stage = stage;
+  const index = stageOrder.indexOf(stage);
+  $$("#journeySteps span").forEach((item) => {
+    const position = stageOrder.indexOf(item.dataset.stage);
+    item.classList.toggle("is-current", position === index);
+    item.classList.toggle("is-done", position < index);
+  });
+}
+
+const greetingLines = ["嗨，我是开心贝贝！", "见到你真好呀。", "今天不用急，我们慢慢来。", "准备好出发了吗？"];
+function startGreeting() {
+  const overlay = $("#greetingOverlay");
+  const line = $("#greetingLine");
+  let index = 0;
+  const timer = setInterval(() => {
+    index = (index + 1) % greetingLines.length;
+    line.textContent = greetingLines[index];
+  }, 2400);
+  $("#greetingStart").addEventListener("click", () => {
+    clearInterval(timer);
+    overlay.classList.add("is-hidden");
+    setStage("share");
+    setBuddy("happy", "我们出发咯！先去心情小屋说说此刻的感受。");
+    if (window.openIslandFeature) window.openIslandFeature("mood");
+    else openShare("write");
+  });
 }
 
 function setView(name) {
@@ -101,6 +131,8 @@ function openShare(mode = "write") {
   $("#voiceStatus").textContent = "";
   $("#guardianAIConsent").checked = false;
   $("#emotionInsight").hidden = true;
+  $("#shareChatReply").hidden = true; $("#shareChatReply").textContent = "";
+  setStage("share");
   $("#shareDialog").showModal();
   if (mode === "voice") setTimeout(startDictation, 250);
 }
@@ -146,11 +178,12 @@ function submitShare() {
   $$('[data-weather]').forEach((option) => option.classList.remove("selected"));
   $$('[data-feeling]').forEach((option) => option.classList.remove("selected"));
   $("#shareDialog").close();
+  setStage("understand");
   if (danger) {
     setBuddy("support", "谢谢你告诉我。你现在不用一个人面对。");
     $("#comfortTitle").textContent = "谢谢你告诉我";
     $("#comfortCopy").textContent = "现在请先停一下，找身边的老师、家长或你信任的大人陪着你。如果你或别人马上有危险，请立刻告诉附近的大人并联系当地紧急服务。";
-    $(".comfort-choices").hidden = true;
+    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; });
     $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
     $(".dialog-later").textContent = "我会去找一位大人";
     $("#comfortDialog").showModal();
@@ -159,7 +192,7 @@ function submitShare() {
     $("#comfortTitle").textContent = "谢谢你愿意分享";
     $("#comfortCopy").textContent = recommendActivity(chosenFeeling, chosenWeather);
     $("#doubaoStatus").textContent = "";
-    $(".comfort-choices").hidden = false;
+    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = false; });
     $("#finishActivity").hidden = false;
     $("#musicSearchForm").hidden = false;
     $("#musicResults").textContent = "";
@@ -459,7 +492,7 @@ function renderEmotionInsight(payload) {
     panel.append(chip);
   }
   panel.hidden = chips.length === 0;
-  const activityButtons = { music: "#playTune", draw: "#drawMore", chat: "#finishActivity", rhythm: "#tapRhythm", rest: "#finishActivity" };
+  const activityButtons = { music: "#playTune", draw: "#drawMore", chat: "#comfortChat", rhythm: "#tapRhythm", rest: "#finishActivity" };
   $$(".comfort-choices button").forEach((button) => button.classList.remove("recommended"));
   $(activityButtons[payload.activity])?.classList.add("recommended");
   if (payload.musicQuery) $("#musicSearchInput").value = payload.musicQuery;
@@ -483,7 +516,7 @@ async function requestEmotionAnalysis(text) {
   } catch (error) {
     if (requestId !== model.emotionRequestId) return;
     if (error.urgent) {
-      model.urgent = true; $(".comfort-choices").hidden = true; $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
+      model.urgent = true; $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; }); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true;
       $("#comfortTitle").textContent = "请先找一位可信任的大人"; $("#comfortCopy").textContent = error.message;
       setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。" ); renderDashboard();
     }
@@ -510,25 +543,60 @@ async function sendAIChat({ speak = false } = {}) {
   } finally { button.disabled = false; }
 }
 
-function startVoiceChat() {
-  if (!$("#guardianChatConsent").checked) { $("#chatStatus").textContent = "请先确认监护人/学校已授权，并同意本次发送。"; return; }
+function beginVoiceDialog(button, statusSelector, onText) {
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) { $("#chatStatus").textContent = "这个浏览器暂不支持语音识别，可以打字和贝贝聊。"; return; }
+  if (!Recognition) { $(statusSelector).textContent = "这个浏览器暂不支持语音识别，可以打字和贝贝聊。"; return; }
   if (model.voiceChatRecognition) { model.voiceChatRecognition.abort(); return; }
   const recognition = new Recognition();
   model.voiceChatRecognition = recognition;
   recognition.lang = "zh-CN"; recognition.interimResults = false; recognition.maxAlternatives = 1;
-  $("#voiceChatStart").textContent = "■ 停止倾听";
-  $("#chatStatus").textContent = "贝贝在听，说完会为你朗读回应。";
-  recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript;
+  button.dataset.label ||= button.textContent;
+  button.textContent = "■ 停止倾听";
+  $(statusSelector).textContent = "贝贝在听，说完会为你朗读回应。";
+  recognition.onresult = (event) => onText(event.results[0][0].transcript);
+  recognition.onerror = () => { $(statusSelector).textContent = "这次没有听清，可以再说一次或打字。"; };
+  recognition.onend = () => { model.voiceChatRecognition = null; button.textContent = button.dataset.label; };
+  recognition.start();
+}
+
+function startVoiceChat() {
+  if (!$("#guardianChatConsent").checked) { $("#chatStatus").textContent = "请先确认监护人/学校已授权，并同意本次发送。"; return; }
+  beginVoiceDialog($("#voiceChatStart"), "#chatStatus", (transcript) => {
     $("#followupText").value = transcript;
     $("#followupCharCount").textContent = `${transcript.length} / 600`;
     sendAIChat({ speak: true });
-  };
-  recognition.onerror = () => { $("#chatStatus").textContent = "这次没有听清，可以再说一次或打字。"; };
-  recognition.onend = () => { model.voiceChatRecognition = null; $("#voiceChatStart").textContent = "💬 直接和贝贝语音对话"; };
-  recognition.start();
+  });
+}
+
+async function sendShareChat(message) {
+  const reply = $("#shareChatReply");
+  if (!$("#guardianAIConsent").checked) { reply.hidden = false; reply.textContent = "请先勾选监护人/学校授权，再和贝贝语音对话。"; return; }
+  if (!message) return;
+  if (concernDetected(message)) {
+    model.urgent = true; renderDashboard();
+    reply.hidden = false; reply.textContent = "这段内容不会发送给 AI。请马上找身边可信任的大人陪伴。";
+    return;
+  }
+  reply.hidden = false; reply.textContent = "贝贝正在认真听……";
+  try {
+    const response = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, history: model.chatHistory.slice(-6), guardianConsent: true }) });
+    const payload = await readApiResponse(response);
+    if (!response.ok) throw Object.assign(new Error(payload.error || "豆包暂时不可用。"), { urgent: payload.urgent });
+    model.chatHistory.push({ role: "user", content: message }, { role: "assistant", content: payload.reply }); model.chatHistory = model.chatHistory.slice(-6);
+    reply.textContent = payload.reply;
+    speakText(payload.reply);
+  } catch (error) {
+    reply.textContent = error.message || "豆包暂不可用；内容没有发送成功。";
+    if (error.urgent) { model.urgent = true; setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。"); renderDashboard(); }
+  }
+}
+
+function startShareVoiceChat() {
+  beginVoiceDialog($("#shareVoiceChat"), "#voiceStatus", (transcript) => {
+    $("#shareText").value = transcript;
+    $("#charCount").textContent = `${transcript.length} / 600`;
+    sendShareChat(transcript);
+  });
 }
 
 function artRandom(index) {
@@ -643,6 +711,7 @@ function finishActivity() {
   if (model.lastJourney && !model.lastJourney.activity) model.lastJourney.activity = "安静休息";
   model.chatHistory = []; $("#guardianChatConsent").checked = false; $("#chatReply").hidden = true; $("#chatReply").textContent = "";
   closeDialog($("#comfortDialog"));
+  setStage("followup");
   setBuddy("calm", "刚才那一小段时间，辛苦你照顾自己啦。还想和我说点什么吗？");
   $("#followupDialog").showModal();
 }
@@ -660,11 +729,12 @@ function finishSession() {
   model.afterState = ""; model.nextTopic = "";
   $$('[data-after], [data-next]').forEach((button) => button.classList.remove("selected"));
   closeDialog($("#followupDialog")); renderDashboard();
+  setStage("done");
   if (model.urgent) {
     setBuddy("support", "谢谢你告诉我。请先去找身边可信任的大人。" );
     $("#comfortTitle").textContent = "请先找一位可信任的大人";
     $("#comfortCopy").textContent = "现在请不要一个人待着。去找老师、家长或你信任的大人陪着你；如果有人马上有危险，请立刻联系附近成人和当地紧急服务。";
-    $(".comfort-choices").hidden = true; $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true; $("#comfortDialog").showModal();
+    $$(".comfort-choices, .comfort-group-title").forEach((node) => { node.hidden = true; }); $("#musicSearchForm").hidden = true; $("#finishActivity").hidden = true; $("#comfortDialog").showModal();
   } else {
     const encouragement = { 好一些: "听到你说好一些，真为你开心。谢谢你认真照顾自己的感受。", 差不多: "没有明显变化也可以，能停下来陪自己一会儿已经很好。", 还想有人陪: "希望有人陪的时候，可以把这句话告诉身边可信任的大人。", 说不清: "说不清也没关系，你的感受不需要马上有答案。" };
     const message = encouragement[selectedAfter] || "今天的小小旅程完成啦。谢谢你愿意照顾自己的心情。";
@@ -698,11 +768,21 @@ function bindEvents() {
   $("#accessDialog").addEventListener("close", () => { $("#accessCode").value = ""; });
   [$("#shareDialog"), $("#followupDialog")].forEach((dialog) => dialog.addEventListener("close", () => {
     if (model.recognition) { model.recognition.abort(); model.recognition = null; }
+    model.voiceChatRecognition?.abort();
   }));
   $("#comfortDialog").addEventListener("close", () => window.speechSynthesis?.cancel());
   $("#shareText").addEventListener("input", (event) => { $("#charCount").textContent = `${event.target.value.length} / 600`; });
   $("#submitShare").addEventListener("click", submitShare);
   $("#dictateButton").addEventListener("click", startDictation);
+  $("#shareVoiceChat").addEventListener("click", startShareVoiceChat);
+  $("#shareGoDraw").addEventListener("click", () => {
+    closeDialog($("#shareDialog"));
+    if (window.openIslandFeature) window.openIslandFeature("art");
+    else { setView("home"); setTimeout(() => $("#createZone").scrollIntoView({ behavior: "smooth" }), 30); }
+  });
+  $("#shareGoHum").addEventListener("click", () => { closeDialog($("#shareDialog")); $("#humDialog").showModal(); });
+  $("#comfortChat").addEventListener("click", finishActivity);
+  ["#playTune", "#drawMore", "#tapRhythm", "#generativeArtOpen", "#imageOpen", "#videoOpen", "#appointmentOpen"].forEach((selector) => $(selector).addEventListener("click", () => setStage("relax")));
   $$(".swatch").forEach((button) => button.addEventListener("click", () => { model.color = button.dataset.color; $$(".swatch").forEach((swatch) => swatch.classList.toggle("active", swatch === button)); }));
   canvas.addEventListener("pointerdown", drawStart); canvas.addEventListener("pointermove", drawMove); canvas.addEventListener("pointerup", drawEnd); canvas.addEventListener("pointercancel", drawEnd);
   $("#undoDraw").addEventListener("click", () => { model.strokes.pop(); paintCanvas(); });
@@ -770,3 +850,4 @@ bindEvents();
 resizeCanvas();
 setTimeout(() => setBuddy("idle", "嗨，我是开心贝贝。今天不用急着做选择，想说、想画、想听歌都可以。"), 500);
 checkAIBackend();
+startGreeting();
