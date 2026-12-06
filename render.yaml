@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: happy-beibei-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_ENV
+        value: production
+      - key: ARK_BASE_URL
+        value: https://ark.cn-beijing.volces.com/api/v3
+      - key: ARK_CHAT_MODEL
+        value: doubao-seed-2-1-pro-260915
+      - key: ARK_API_KEY
+        sync: false
+      - key: APP_ACCESS_CODE
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: NETEASE_API_PORT
+        value: "3000"

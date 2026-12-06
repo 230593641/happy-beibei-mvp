@@ -60,3 +60,7 @@ npm start
 
 - [Tone.js](https://github.com/Tonejs/Tone.js)（MIT，固定版本 15.1.22）：提供节拍调度、合成器音色和浏览器端循环播放。页面不把孩子的文字、画作或声音传给 Tone.js；声音由浏览器实时合成。首次加载 Tone.js 需要联网访问 jsDelivr，加载失败时会使用 Web Audio 基础音色。
 - [NeteaseCloudMusicApiEnhanced](https://github.com/NeteaseCloudMusicApiEnhanced/api-enhanced)（MIT，固定版本 4.42.0）：随本地 `npm start` 启动，监听 `127.0.0.1:3000`；浏览器经 Node 代理只发送歌曲关键词。
+
+## 线上后端部署
+
+仓库含 Render Docker Blueprint（`render.yaml`）。在 Render 导入仓库后，设置 `ARK_API_KEY` 和老师/监护人提供给体验者的 `APP_ACCESS_CODE`；`SESSION_SECRET` 由 Render 生成。公网 API 需要先输入访问码才能调用，GitHub Pages 仍只托管静态页面。

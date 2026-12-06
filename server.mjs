@@ -1,6 +1,7 @@
 import http from "node:http";
 import net from "node:net";
 import { createRequire } from "node:module";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,35 @@ const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=
 const MAX_BODY_BYTES = 24 * 1024;
 const feelings = new Set(["轻松", "开心", "平静", "担心", "难过", "生气", "疲惫", "混合", "说不清"]);
 const urgentPattern = /(不想活|不想再活|自杀|伤害自己|伤害他人|想死|结束生命|活着没意思|没人需要我|马上会伤害)/i;
+const loginAttempts = new Map();
+const SESSION_COOKIE = "happy_beibei_session";
+
+function cookieValue(request, name) {
+  const cookies = request.headers.cookie || "";
+  const item = cookies.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
+  return item ? decodeURIComponent(item.slice(name.length + 1)) : "";
+}
+
+function validSession(request) {
+  if (!process.env.APP_ACCESS_CODE) return true;
+  const secret = process.env.SESSION_SECRET;
+  const token = cookieValue(request, SESSION_COOKIE);
+  const [expiresAt, signature] = token.split(".");
+  if (!secret || !expiresAt || !signature || Number(expiresAt) <= Date.now()) return false;
+  const expected = createHmac("sha256", secret).update(expiresAt).digest("base64url");
+  const left = Buffer.from(signature), right = Buffer.from(expected);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function issueSession() {
+  const expiresAt = String(Date.now() + 8 * 60 * 60 * 1000);
+  const signature = createHmac("sha256", process.env.SESSION_SECRET).update(expiresAt).digest("base64url");
+  return `${expiresAt}.${signature}`;
+}
+
+function loginRateLimitKey(request) {
+  return request.socket.remoteAddress || "unknown";
+}
 
 async function loadLocalEnv() {
   try {
@@ -133,16 +163,45 @@ function parseJsonReply(text) {
 
 async function handleApi(url, request, response) {
   const pathname = url.pathname;
+  if (pathname === "/api/session" && request.method === "GET") {
+    sendJson(response, 200, { authRequired: Boolean(process.env.APP_ACCESS_CODE), authenticated: validSession(request) });
+    return true;
+  }
+  if (pathname === "/api/session" && request.method === "POST") {
+    let body;
+    try { body = await readJson(request); }
+    catch (error) { sendJson(response, error.status || 400, { error: error.message }); return true; }
+    if (!process.env.APP_ACCESS_CODE || !process.env.SESSION_SECRET) { sendJson(response, 503, { error: "线上访问码尚未配置。" }); return true; }
+    const key = loginRateLimitKey(request), now = Date.now(), attempts = loginAttempts.get(key) || { count: 0, lockUntil: 0 };
+    if (attempts.lockUntil > now) { sendJson(response, 429, { error: "尝试次数过多，请稍后再试。" }); return true; }
+    const supplied = Buffer.from(typeof body.code === "string" ? body.code : ""), expected = Buffer.from(process.env.APP_ACCESS_CODE);
+    const matches = supplied.length === expected.length && timingSafeEqual(supplied, expected);
+    if (!matches) {
+      attempts.count += 1;
+      if (attempts.count >= 5) { attempts.count = 0; attempts.lockUntil = now + 15 * 60 * 1000; }
+      loginAttempts.set(key, attempts);
+      sendJson(response, 401, { error: "访问码不正确。" }); return true;
+    }
+    loginAttempts.delete(key);
+    const secure = process.env.NODE_ENV === "production" || request.headers["x-forwarded-proto"] === "https";
+    response.setHeader("Set-Cookie", `${SESSION_COOKIE}=${issueSession()}; HttpOnly; SameSite=Strict; Path=/; Max-Age=28800${secure ? "; Secure" : ""}`);
+    sendJson(response, 200, { ok: true });
+    return true;
+  }
+
   if (pathname === "/api/health" && request.method === "GET") {
     sendJson(response, 200, {
       ok: true,
       doubaoChatConfigured: apiConfigured(),
+      authRequired: Boolean(process.env.APP_ACCESS_CODE),
       neteaseApiBase: process.env.NETEASE_API_BASE || "http://127.0.0.1:3000",
       appointmentMode: "manual-draft",
       familyNotificationMode: "manual-export"
     });
     return true;
   }
+
+  if (!validSession(request)) { sendJson(response, 401, { error: "请先输入学校或监护人提供的访问码。" }); return true; }
 
   if (pathname === "/api/music/search" && request.method === "GET") {
     const keywords = (url.searchParams.get("keywords") || "").trim().slice(0, 60);
@@ -232,8 +291,12 @@ const server = http.createServer(async (request, response) => {
 
 const port = Number(process.env.PORT) || 4174;
 await loadLocalEnv();
+const host = process.env.HOST || "127.0.0.1";
+const localHosts = ["127.0.0.1", "localhost"];
+if (process.env.APP_ACCESS_CODE && !process.env.SESSION_SECRET) throw new Error("APP_ACCESS_CODE 已设置，但 SESSION_SECRET 缺失。");
+if (!localHosts.includes(host) && !process.env.APP_ACCESS_CODE) throw new Error("公网监听必须配置 APP_ACCESS_CODE。" );
 const ncmApp = await startNeteaseApi();
-server.listen(port, "127.0.0.1", () => console.log(`开心贝贝 MVP 已启动：http://127.0.0.1:${port}`));
+server.listen(port, host, () => console.log(`开心贝贝 MVP 已启动：http://${host}:${port}`));
 
 function closeServers() {
   if (server.listening) server.close();

@@ -491,6 +491,18 @@ async function checkAIBackend() {
     if (!response.ok) throw new Error("后端接口未部署");
     const health = await response.json();
     if (!health.ok) throw new Error("后端接口暂不可用");
+    if (health.authRequired) {
+      const sessionResponse = await fetch("/api/session", { cache: "no-store" });
+      const session = await readApiResponse(sessionResponse);
+      if (!sessionResponse.ok || !session.authenticated) {
+        $("#guardianAIConsent").disabled = true; $("#guardianChatConsent").disabled = true; $("#sendAIChat").disabled = true;
+        $("#aiTextStatus").textContent = "公网体验需要老师或监护人提供的访问码。";
+        $("#aiChatStatus").textContent = "请先输入陪伴者访问码。";
+        if (!$("#accessDialog").open) $("#accessDialog").showModal();
+        return;
+      }
+      if ($("#accessDialog").open) $("#accessDialog").close();
+    }
     const chatReady = health.doubaoChatConfigured === true;
     $("#guardianAIConsent").disabled = !chatReady; $("#guardianChatConsent").disabled = !chatReady; $("#sendAIChat").disabled = !chatReady;
     $("#aiTextStatus").textContent = chatReady ? "豆包对话已配置；仅在监护人/学校授权且你逐次同意时发送。" : "豆包对话未配置：请在本机 .env 设置 API Key 和聊天 Endpoint ID。";
@@ -500,6 +512,19 @@ async function checkAIBackend() {
     $("#aiTextStatus").textContent = "当前页面没有 Node 后端 API；公网静态站点不能直接调用豆包。";
     $("#aiChatStatus").textContent = "当前页面没有 Node 后端 API；本地运行 npm start 后才可启用。";
   }
+}
+
+async function submitAccessCode(event) {
+  event.preventDefault();
+  const code = $("#accessCode").value;
+  const button = $("#accessSubmit"); button.disabled = true; $("#accessStatus").textContent = "正在验证访问码……";
+  try {
+    const response = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }) });
+    const payload = await readApiResponse(response);
+    if (!response.ok) throw new Error(payload.error || "访问码验证失败。");
+    $("#accessCode").value = ""; $("#accessDialog").close(); await checkAIBackend();
+  } catch (error) { $("#accessStatus").textContent = error.message || "访问码验证失败。"; }
+  finally { button.disabled = false; }
 }
 
 function finishActivity() {
@@ -554,6 +579,8 @@ function bindEvents() {
   $$("[data-feeling]").forEach((button) => button.addEventListener("click", () => chooseFeeling(button)));
   $$("[data-close]").forEach((button) => button.addEventListener("click", () => closeDialog(button.closest("dialog"))));
   $$("dialog").forEach((dialog) => dialog.addEventListener("click", (event) => { if (event.target === dialog) closeDialog(dialog); }));
+  $("#accessForm").addEventListener("submit", submitAccessCode);
+  $("#accessDialog").addEventListener("close", () => { $("#accessCode").value = ""; });
   [$("#shareDialog"), $("#followupDialog")].forEach((dialog) => dialog.addEventListener("close", () => {
     if (model.recognition) { model.recognition.abort(); model.recognition = null; }
   }));
