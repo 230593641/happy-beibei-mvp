@@ -60,7 +60,14 @@ async function fetchJson(url, options, timeoutMs = 30000) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(timeoutMs) });
   const body = await response.text();
   if (!response.ok) {
-    const error = new Error(`上游服务返回 HTTP ${response.status}`);
+    let detail = "";
+    try {
+      const payload = JSON.parse(body);
+      detail = String(payload.error?.message || payload.message || payload.error || "");
+    } catch { detail = ""; }
+    if (/not activated the model/i.test(detail)) detail = "当前账号尚未开通此生图模型；请在火山方舟控制台启用 Seedream，或在本机 .env 切换到已开通的模型 ID。";
+    if (process.env.ARK_API_KEY && detail) detail = detail.split(process.env.ARK_API_KEY).join("[已隐藏]");
+    const error = new Error(detail ? `上游服务返回 HTTP ${response.status}：${detail.slice(0, 180)}` : `上游服务返回 HTTP ${response.status}`);
     error.status = response.status === 429 ? 429 : 502;
     throw error;
   }
