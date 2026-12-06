@@ -780,7 +780,7 @@ function openFeaturePanel(placeId) {
     const form = document.querySelector("#musicSearchForm");
     moveNode(panelNode, body); panelNode.hidden = false;
     moveNode(form, body); form.hidden = false;
-    
+
     requestAnimationFrame(() => document.querySelector("#musicSearchInput")?.focus({ preventScroll: true }));
   } else if (placeId === "observatory") {
     const grownups = document.querySelector("#grownupsView");
