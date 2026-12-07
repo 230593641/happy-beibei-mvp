@@ -153,12 +153,12 @@ async function startNeteaseApi() {
   }
 }
 
-async function completeChat(messages, maxTokens = 240) {
+async function completeChat(messages, maxTokens = 240, timeoutMs = 45000) {
   if (!apiConfigured()) throw Object.assign(new Error("豆包对话服务尚未配置 API Key 和模型 ID。"), { status: 503 });
   const data = await fetchJson(`${apiBase()}/chat/completions`, {
     method: "POST", headers: arkHeaders(),
     body: JSON.stringify({ model: process.env.ARK_CHAT_MODEL, messages, temperature: 0.3, max_tokens: maxTokens })
-  }, 45000);
+  }, timeoutMs);
   const reply = data.choices?.[0]?.message?.content;
   if (typeof reply !== "string" || !reply.trim()) throw Object.assign(new Error("豆包没有返回可用内容。"), { status: 502 });
   return reply.trim().slice(0, 1800);
@@ -254,7 +254,7 @@ async function handleApi(url, request, response) {
       { role: "user", content: text }
     ];
     try {
-      const raw = await completeChat(messages, 340), parsed = parseJsonReply(raw);
+      const raw = await completeChat(messages, 340, 95000), parsed = parseJsonReply(raw);
       const feeling = feelings.has(parsed?.feeling) ? parsed.feeling : "说不清";
       const reflection = typeof parsed?.reflection === "string" ? parsed.reflection.slice(0, 160) : "我可能没有完全听懂，你可以告诉我这像不像你的感受。";
       const weather = ["晴朗", "多云", "下雨", "有风", "说不清"].includes(parsed?.weather) ? parsed.weather : "说不清";
