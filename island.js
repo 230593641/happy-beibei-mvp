@@ -912,97 +912,87 @@ function buildVillage() {
   }
 }
 
-function makeBear() {
+function makeBuddy() {
   const root = new THREE.Group();
   root.position.set(0, islandSurface(0, 0) + 0.03, 0.03);
   root.scale.setScalar(1.1);
   island.add(root);
   const body = new THREE.Group(); body.position.y = 0.96; root.add(body);
-  const furTexture = createFurTexture();
-  const fur = new THREE.MeshPhysicalMaterial({ color: "#cf6424", roughness: 0.9, metalness: 0, sheen: 0.55, sheenColor: new THREE.Color("#ffc98a"), bumpMap: furTexture, bumpScale: 0.035 });
-  const lightFur = new THREE.MeshPhysicalMaterial({ color: "#f7b97d", roughness: 0.9, sheen: 0.5, sheenColor: new THREE.Color("#ffd9a8"), bumpMap: furTexture, bumpScale: 0.03 });
-  const muzzleMat = mat("#fbe9cf", 0.92);
-  const noseMat = mat("#4c3327", 0.34);
+  const skin = new THREE.MeshPhysicalMaterial({ color: "#ffdcc2", roughness: 0.55, metalness: 0, clearcoat: 0.25, sheen: 0.3, sheenColor: new THREE.Color("#ffe6d0") });
+  const shirtMat = mat("#fff4e2", 0.86);
+  const overallMat = new THREE.MeshPhysicalMaterial({ color: "#6f9bd2", roughness: 0.78, sheen: 0.25, sheenColor: new THREE.Color("#a8c6ea") });
+  const hairMat = new THREE.MeshPhysicalMaterial({ color: "#5a3d2b", roughness: 0.82, sheen: 0.3, sheenColor: new THREE.Color("#8a6547") });
+  const beretMat = new THREE.MeshPhysicalMaterial({ color: "#e8735a", roughness: 0.72, sheen: 0.35, sheenColor: new THREE.Color("#ffa48e") });
+  const shoeMat = mat("#d96a4e", 0.6);
   const eyeMat = new THREE.MeshPhysicalMaterial({ color: "#2d211f", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.08 });
-  makeMesh(new THREE.SphereGeometry(0.67, 42, 34), fur, body, [0, 0.03, 0], { scale: [0.82, 1.05, 0.72] });
+
+  // 身体：奶白上衣 + 蓝色背带裤
+  makeMesh(new THREE.CapsuleGeometry(0.42, 0.5, 8, 24), shirtMat, body, [0, 0.02, 0], { scale: [0.92, 1, 0.78] });
+  makeMesh(new THREE.CylinderGeometry(0.4, 0.44, 0.55, 24), overallMat, body, [0, -0.2, 0.02], { scale: [0.95, 1, 0.8] });
+  makeMesh(new RoundedBoxGeometry(0.5, 0.34, 0.1, 3, 0.05), overallMat, body, [0, 0.12, 0.33]);
+  for (const x of [-0.15, 0.15]) {
+    makeMesh(new RoundedBoxGeometry(0.1, 0.42, 0.07, 2, 0.03), overallMat, body, [x, 0.33, 0.29], { rotation: [0.1, 0, x < 0 ? 0.08 : -0.08] });
+    makeMesh(new THREE.SphereGeometry(0.045, 14, 12), materials.gold, body, [x, 0.2, 0.37]);
+  }
+  makeMesh(new RoundedBoxGeometry(0.2, 0.16, 0.05, 2, 0.03), mat("#5f8bc2", 0.8), body, [0, -0.18, 0.37]);
+
   const headPivot = new THREE.Group(); headPivot.position.set(0, 0.83, 0.06); body.add(headPivot);
-  const head = makeMesh(new THREE.SphereGeometry(0.67, 48, 36), lightFur, headPivot, [0, 0.18, 0], { scale: [1.03, 0.96, 0.88] });
-  for (const x of [-0.48, 0.48]) {
-    makeMesh(new THREE.SphereGeometry(0.27, 30, 22), fur, headPivot, [x, 0.7, 0.04], { scale: [0.82, 0.9, 0.62] });
-    makeMesh(new THREE.SphereGeometry(0.14, 22, 16), mat("#e8a08a", 0.94), headPivot, [x, 0.71, 0.195], { scale: [0.82, 0.92, 0.35] });
+  // 头：圆脸 + 深棕短发 + 贝雷帽
+  makeMesh(new THREE.SphereGeometry(0.62, 48, 36), skin, headPivot, [0, 0.16, 0], { scale: [1, 0.98, 0.92] });
+  makeMesh(new THREE.SphereGeometry(0.635, 36, 28, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat, headPivot, [0, 0.14, -0.02], { scale: [1.02, 1.02, 1] });
+  makeMesh(new THREE.SphereGeometry(0.605, 30, 20, Math.PI * 0.72, Math.PI * 1.56, 0, Math.PI * 0.36), hairMat, headPivot, [0, 0.2, 0.05], { scale: [1.04, 1, 0.98] });
+  for (const x of [-0.5, 0.5]) {
+    makeMesh(new THREE.CapsuleGeometry(0.1, 0.18, 6, 14), hairMat, headPivot, [x, -0.05, 0.12], { scale: [0.8, 1, 0.7] });
   }
-  for (const x of [-0.25, 0.25]) {
-    makeMesh(new THREE.SphereGeometry(0.064, 24, 18), mat("#fff9e9", 0.18), headPivot, [x, 0.22, 0.575], { scale: [1.05, 1.12, 0.46] });
-    makeMesh(new THREE.SphereGeometry(0.037, 20, 16), eyeMat, headPivot, [x + (x < 0 ? 0.01 : -0.01), 0.22, 0.615], { scale: [0.92, 1.08, 0.55] });
-    makeMesh(new THREE.SphereGeometry(0.012, 12, 10), mat("#ffffff", 0.08), headPivot, [x + 0.018, 0.244, 0.639]);
-    makeMesh(new RoundedBoxGeometry(0.16, 0.035, 0.035, 2, 0.015), mat("#9b542f", 0.9), headPivot, [x, 0.37, 0.56], { rotation: [0, 0, x < 0 ? -0.12 : 0.12] });
+  const beret = new THREE.Group(); beret.position.set(0.16, 0.66, 0); beret.rotation.z = -0.22; headPivot.add(beret);
+  makeMesh(new THREE.SphereGeometry(0.42, 30, 20, 0, Math.PI * 2, 0, Math.PI * 0.5), beretMat, beret, [0, 0, 0], { scale: [1.15, 0.72, 1.15] });
+  makeMesh(new THREE.TorusGeometry(0.4, 0.055, 10, 30), mat("#d4614a", 0.78), beret, [0, 0.01, 0], { rotation: [Math.PI / 2, 0, 0], scale: [1.1, 1.1, 1] });
+  makeMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.09, 10), beretMat, beret, [0, 0.3, 0]);
+  for (const x of [-0.24, 0.24]) {
+    makeMesh(new THREE.SphereGeometry(0.075, 24, 18), mat("#fff9e9", 0.18), headPivot, [x, 0.2, 0.52], { scale: [1.05, 1.15, 0.46] });
+    makeMesh(new THREE.SphereGeometry(0.05, 20, 16), eyeMat, headPivot, [x + (x < 0 ? 0.008 : -0.008), 0.2, 0.556], { scale: [0.95, 1.1, 0.55] });
+    makeMesh(new THREE.SphereGeometry(0.016, 12, 10), mat("#ffffff", 0.08), headPivot, [x + 0.022, 0.228, 0.578]);
+    makeMesh(new RoundedBoxGeometry(0.17, 0.032, 0.032, 2, 0.014), hairMat, headPivot, [x, 0.36, 0.5], { rotation: [0, 0, x < 0 ? -0.1 : 0.1] });
   }
-  for (const x of [-0.39, 0.39]) makeMesh(new THREE.SphereGeometry(0.13, 20, 16), mat("#e98a62", 0.9), headPivot, [x, -0.04, 0.52], { scale: [1.15, 0.56, 0.3] });
-  makeMesh(new THREE.SphereGeometry(0.29, 28, 22), muzzleMat, headPivot, [0, -0.09, 0.57], { scale: [1, 0.8, 0.62] });
-  makeMesh(new THREE.SphereGeometry(0.104, 24, 18), noseMat, headPivot, [0, 0.02, 0.789], { scale: [1.18, 0.76, 0.58] });
-  const mouth = new THREE.Group(); mouth.position.set(0, -0.22, 0.72); headPivot.add(mouth);
-  makeMesh(new THREE.TorusGeometry(0.1, 0.018, 6, 18, Math.PI), mat("#754b3a", 0.88), mouth, [0, 0, 0], { rotation: [0, 0, Math.PI] });
+  for (const x of [-0.38, 0.38]) makeMesh(new THREE.SphereGeometry(0.1, 18, 14), mat("#f4998a", 0.92), headPivot, [x, 0.02, 0.44], { scale: [1.1, 0.55, 0.3] });
+  makeMesh(new THREE.SphereGeometry(0.05, 16, 12), mat("#f0a98c", 0.7), headPivot, [0, 0.06, 0.58], { scale: [1, 0.8, 0.8] });
+  const mouth = new THREE.Group(); mouth.position.set(0, -0.12, 0.55); headPivot.add(mouth);
+  makeMesh(new THREE.TorusGeometry(0.09, 0.02, 6, 18, Math.PI), mat("#c25e4e", 0.8), mouth, [0, 0, 0], { rotation: [0, 0, Math.PI] });
 
-  const leftArm = makeBearLimb(body, -0.48, 0.35, true, fur);
-  const rightArm = makeBearLimb(body, 0.48, 0.35, true, fur);
-  const leftLeg = makeBearLimb(root, -0.26, 0.48, false, fur);
-  const rightLeg = makeBearLimb(root, 0.26, 0.48, false, fur);
+  const leftArm = makeBuddyLimb(body, -0.44, 0.36, true, shirtMat, skin);
+  const rightArm = makeBuddyLimb(body, 0.44, 0.36, true, shirtMat, skin);
+  const leftLeg = makeBuddyLimb(root, -0.22, 0.48, false, overallMat, shoeMat);
+  const rightLeg = makeBuddyLimb(root, 0.22, 0.48, false, overallMat, shoeMat);
 
-  const scarf = new THREE.Group(); scarf.position.set(0, 0.24, 0); body.add(scarf);
-  makeMesh(new THREE.TorusGeometry(0.4, 0.13, 12, 38), mat("#f4c545", 0.84), scarf, [0, 0, 0], { rotation: [Math.PI / 2, 0, 0], scale: [1.02, 1, 0.92] });
-  const scarfTail = makeMesh(new RoundedBoxGeometry(0.25, 0.64, 0.14, 4, 0.08), mat("#f0bd3d", 0.85), scarf, [0.23, -0.33, 0.28], { rotation: [0.04, 0, -0.18] });
+  // 保留原来的黄围巾与太阳徽章，延续老朋友们的记忆
+  const scarf = new THREE.Group(); scarf.position.set(0, 0.52, 0.02); body.add(scarf);
+  makeMesh(new THREE.TorusGeometry(0.32, 0.1, 12, 38), mat("#f4c545", 0.84), scarf, [0, 0, 0], { rotation: [Math.PI / 2, 0, 0], scale: [1.02, 1, 0.92] });
+  const scarfTail = makeMesh(new RoundedBoxGeometry(0.22, 0.56, 0.12, 4, 0.07), mat("#f0bd3d", 0.85), scarf, [0.21, -0.3, 0.24], { rotation: [0.04, 0, -0.18] });
   scarfTail.castShadow = true;
-  makeMesh(new THREE.SphereGeometry(0.16, 22, 16), mat("#f6ca4e", 0.82), scarf, [0.19, -0.12, 0.36], { scale: [0.85, 1.05, 0.7] });
+  makeMesh(new THREE.SphereGeometry(0.14, 22, 16), mat("#f6ca4e", 0.82), scarf, [0.17, -0.1, 0.31], { scale: [0.85, 1.05, 0.7] });
   for (let stitch = 0; stitch < 4; stitch += 1) {
-    makeMesh(new RoundedBoxGeometry(0.14, 0.015, 0.012, 1, 0.005), mat("#ffe184", 0.85), scarf, [0.23, -0.23 - stitch * 0.1, 0.36]);
+    makeMesh(new RoundedBoxGeometry(0.13, 0.014, 0.011, 1, 0.005), mat("#ffe184", 0.85), scarf, [0.21, -0.2 - stitch * 0.09, 0.31]);
   }
-  const badge = new THREE.Group(); badge.position.set(0.3, -0.16, 0.39); scarf.add(badge);
-  makeMesh(new THREE.SphereGeometry(0.19, 28, 22), new THREE.MeshPhysicalMaterial({ color: "#f8cb58", roughness: 0.34, metalness: 0.1, clearcoat: 0.8 }), badge, [0, 0, 0.04]);
-  makeMesh(new THREE.SphereGeometry(0.105, 20, 16), mat("#ffeaa0", 0.48), badge, [0, 0, 0.147]);
+  const badge = new THREE.Group(); badge.position.set(0.27, -0.14, 0.34); scarf.add(badge);
+  makeMesh(new THREE.SphereGeometry(0.17, 28, 22), new THREE.MeshPhysicalMaterial({ color: "#f8cb58", roughness: 0.34, metalness: 0.1, clearcoat: 0.8 }), badge, [0, 0, 0.04]);
+  makeMesh(new THREE.SphereGeometry(0.095, 20, 16), mat("#ffeaa0", 0.48), badge, [0, 0, 0.131]);
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2;
-    const ray = makeMesh(new THREE.ConeGeometry(0.045, 0.115, 8), materials.gold, badge, [Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0.04]);
+    const ray = makeMesh(new THREE.ConeGeometry(0.04, 0.105, 8), materials.gold, badge, [Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0.04]);
     ray.rotation.z = -a;
   }
 
-  const tail = makeMesh(new THREE.SphereGeometry(0.22, 20, 16), lightFur, body, [0, -0.05, -0.62], { scale: [0.84, 0.9, 0.8] });
   root.userData = { body, headPivot, leftArm, rightArm, leftLeg, rightLeg, idleY: root.position.y, walking: false, gesture: "idle", contact: addContactShadow(root.position.x, root.position.z, 0.85, 0.32) };
   return root;
 }
 
-function makeBearLimb(parent, x, y, arm, fur) {
+function makeBuddyLimb(parent, x, y, arm, limbMat, endMat) {
   const pivot = new THREE.Group(); pivot.position.set(x, y, arm ? 0.04 : 0);
-  const pivotParent = arm ? parent : parent;
-  pivotParent.add(pivot);
-  const length = arm ? 0.69 : 0.58;
-  makeMesh(new THREE.CapsuleGeometry(arm ? 0.2 : 0.23, arm ? 0.29 : 0.24, 7, 16), fur, pivot, [0, -length * 0.43, 0], { scale: [1, 1, 0.9] });
-  makeMesh(new THREE.SphereGeometry(arm ? 0.205 : 0.25, 22, 16), fur, pivot, [0, -length * 0.82, arm ? 0.055 : 0.1], { scale: [1.03, 0.9, 1.12] });
-  if (!arm) {
-    makeMesh(new THREE.SphereGeometry(0.037, 12, 10), mat("#a95d39", 0.9), pivot, [-0.08, -length * 0.84, 0.28], { scale: [1, 0.64, 0.4] });
-    makeMesh(new THREE.SphereGeometry(0.037, 12, 10), mat("#a95d39", 0.9), pivot, [0.08, -length * 0.84, 0.28], { scale: [1, 0.64, 0.4] });
-  }
+  parent.add(pivot);
+  const length = arm ? 0.62 : 0.52;
+  makeMesh(new THREE.CapsuleGeometry(arm ? 0.14 : 0.17, arm ? 0.3 : 0.24, 7, 16), limbMat, pivot, [0, -length * 0.45, 0], { scale: [1, 1, 0.9] });
+  makeMesh(new THREE.SphereGeometry(arm ? 0.16 : 0.2, 22, 16), endMat, pivot, [0, -length * 0.86, arm ? 0.05 : 0.08], { scale: [1.05, 0.9, 1.12] });
   return pivot;
-}
-
-function createFurTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext("2d");
-  const pixels = context.createImageData(128, 128);
-  for (let index = 0; index < pixels.data.length; index += 4) {
-    const value = 100 + Math.floor(Math.random() * 90);
-    pixels.data[index] = value;
-    pixels.data[index + 1] = value;
-    pixels.data[index + 2] = value;
-    pixels.data[index + 3] = 255;
-  }
-  context.putImageData(pixels, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(5, 5);
-  return texture;
 }
 
 function buildNavmesh() {
@@ -1072,7 +1062,7 @@ function simplifyPath(points) {
 function walkPath(points, durationScale = 1) {
   const route = simplifyPath(points);
   const curve = new THREE.CatmullRomCurve3(route, false, "centripetal", 0.12);
-  const duration = Math.max(reducedMotion ? 500 : 1050, curve.getLength() * (reducedMotion ? 190 : 315) * durationScale);
+  const duration = Math.max(reducedMotion ? 500 : 750, curve.getLength() * (reducedMotion ? 150 : 200) * durationScale);
   const state = { t: 0 };
   bear.userData.walking = true;
   return new Promise((resolve) => {
@@ -1200,7 +1190,7 @@ function enterFeature(placeId) {
 const originalLocations = new Map();
 function moveNode(node, parent) {
   if (!node || !parent) return;
-  if (!originalLocations.has(node)) originalLocations.set(node, { parent: node.parentElement, next: node.nextElementSibling });
+  if (!originalLocations.has(node)) originalLocations.set(node, { parent: node.parentElement, next: node.nextElementSibling, wasHidden: node.hidden });
   parent.append(node);
   node.hidden = false;
 }
@@ -1209,7 +1199,7 @@ function restoreNodes() {
     if (!original.parent) continue;
     if (original.next?.parentElement === original.parent) original.parent.insertBefore(node, original.next);
     else original.parent.append(node);
-    if (node.id === "grownupsView" || node.id === "lighthousePanel") node.hidden = true;
+    node.hidden = original.wasHidden;
     originalLocations.delete(node);
   }
 }
@@ -1231,6 +1221,7 @@ function openFeaturePanel(placeId) {
     const form = document.querySelector("#musicSearchForm");
     moveNode(panelNode, body); panelNode.hidden = false;
     moveNode(form, body); form.hidden = false;
+    window.loadDailyMusic?.();
 
     requestAnimationFrame(() => document.querySelector("#musicSearchInput")?.focus({ preventScroll: true }));
   } else if (placeId === "lighthouse") {
@@ -1313,7 +1304,7 @@ function createNavAndBuildings() {
   buildVillage();
   createDecor();
   buildNavmesh();
-  bear = makeBear();
+  bear = makeBuddy();
   for (const [key, place] of Object.entries(places)) labelWorldPositions.set(key, place.label);
 }
 

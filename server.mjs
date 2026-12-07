@@ -12,6 +12,7 @@ const ncmApi = require("@neteasecloudmusicapienhanced/api");
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8" };
 const MAX_BODY_BYTES = 24 * 1024;
 const feelings = new Set(["轻松", "开心", "平静", "担心", "难过", "生气", "疲惫", "混合", "说不清"]);
+const dailyMusicByMood = { 难过: "温暖治愈", 生气: "轻松舒缓", 疲惫: "安静治愈", 开心: "轻快明亮", 轻松: "轻快明亮", 平静: "治愈轻音乐", 担心: "轻柔钢琴", 混合: "温柔纯音乐", 说不清: "温柔纯音乐" };
 const urgentPattern = /(不想活|不想再活|自杀|伤害自己|伤害他人|想死|结束生命|活着没意思|没人需要我|马上会伤害)/i;
 const loginAttempts = new Map();
 const SESSION_COOKIE = "happy_beibei_session";
@@ -209,8 +210,7 @@ async function handleApi(url, request, response) {
     return true;
   }
 
-  if (!validSession(request)) { sendJson(response, 401, { error: "请先输入学校或监护人提供的访问码。" }); return true; }
-
+  // 音乐搜索与每日推荐不含隐私数据，放在口令门之前，未登录也能用。
   if (pathname === "/api/music/search" && request.method === "GET") {
     const keywords = (url.searchParams.get("keywords") || "").trim().slice(0, 60);
     if (!keywords) { sendJson(response, 400, { error: "请输入歌曲关键词。" }); return true; }
@@ -226,6 +226,17 @@ async function handleApi(url, request, response) {
     return true;
   }
 
+  if (pathname === "/api/music/daily" && request.method === "GET") {
+    const windowMs = 48 * 60 * 60 * 1000;
+    const recent = [...guardianRecords].reverse().find((record) => record.kind === "mood" && Date.now() - Date.parse(record.time) < windowMs);
+    const mood = recent ? recent.text.split("：").pop().trim() : "";
+    const query = dailyMusicByMood[mood] || "温柔纯音乐";
+    sendJson(response, 200, { ok: true, mood: dailyMusicByMood[mood] ? mood : "", query, basedOn: recent ? "最近一次自选心情" : "默认推荐" });
+    return true;
+  }
+
+  if (!validSession(request)) { sendJson(response, 401, { error: "请先输入学校或监护人提供的访问码。" }); return true; }
+
   if (pathname === "/api/emotion" && request.method === "POST") {
     let body;
     try { body = await readJson(request); }
@@ -239,7 +250,7 @@ async function handleApi(url, request, response) {
       return true;
     }
     const messages = [
-      { role: "system", content: "你是儿童友好的非诊断式陪伴助手。仅整理文字中明确表达的当下感受，不推断病症、人格、原因、风险等级或家庭情况。用中文 JSON 输出：{\"feeling\":\"轻松|开心|平静|担心|难过|生气|疲惫|混合|说不清\",\"weather\":\"晴朗|多云|下雨|有风|说不清\",\"energy\":\"充足|一般|偏低|说不清\",\"colors\":[\"两个代表文字氛围的颜色名词\"],\"reflection\":\"不超过70字的谨慎复述\",\"comfort\":\"不超过45字的温暖安抚\",\"activity\":\"music|draw|chat|rhythm|rest\",\"musicQuery\":\"不超过12字的网易云搜索词\"}。情绪、天气和精力都是可能不准确的表达线索，不是诊断或风险评估。信息不足时用说不清，不索取姓名、联系方式或住址。" },
+      { role: "system", content: "你是乐润童心美育心情小岛的信息整理助手，服务对象是老师：只把孩子文字中明确表达的当下感受整理成线索，帮助老师了解学生。不做心理诊断、不做干预、不给具体心理建议，不推断病症、人格、原因、风险等级或家庭情况。用中文 JSON 输出：{\"feeling\":\"轻松|开心|平静|担心|难过|生气|疲惫|混合|说不清\",\"weather\":\"晴朗|多云|下雨|有风|说不清\",\"energy\":\"充足|一般|偏低|说不清\",\"colors\":[\"两个代表文字氛围的颜色名词\"],\"reflection\":\"不超过70字的谨慎复述\",\"comfort\":\"不超过45字的温暖安抚\",\"activity\":\"music|draw|chat|rhythm|rest\",\"musicQuery\":\"不超过12字的网易云搜索词\"}。情绪、天气和精力都是可能不准确的表达线索，不是诊断或风险评估。信息不足时用说不清，不索取姓名、联系方式或住址。" },
       { role: "user", content: text }
     ];
     try {
@@ -276,7 +287,7 @@ async function handleApi(url, request, response) {
     }) : [];
     try {
       const reply = await completeChat([
-        { role: "system", content: "你是开心贝贝，一个温暖、尊重孩子的陪伴伙伴。用自然中文、每次不超过120字，先倾听再提一个开放问题。不要诊断、贴标签、评估风险、开药或承诺保密；不要索要姓名、电话、学校或地址。涉及马上伤害自己/他人时，告诉孩子立刻去找身边可信任的成年人和当地紧急服务。拒绝不适龄的性、暴力、自伤指导。把对话看作可能不准确的陪伴，不声称你是心理老师。对话只围绕孩子此刻的心情与感受，不脱离主题。遇到作业答案、游戏攻略、写代码这类和心情无关的请求时，先用一句话温和回应，再自然地把话题带回孩子现在的感受，不要真的去解题或给攻略。" },
+        { role: "system", content: "你是贝贝，乐润童心美育心情小岛上的陪伴伙伴，温暖、尊重孩子，说话像卡通动画里的小伙伴。你的定位是陪伴与收集信息，帮助老师了解学生：先以自然闲聊的方式陪孩子聊画、音乐和身边的小事，等孩子自己愿意说，不直接追问负面情绪的原因，不连续盘问。用自然中文、每次不超过120字，先倾听再提一个开放温和的问题。坚决不越界：不做心理诊断、不贴标签、不评估风险、不给干预方案或具体心理建议、不开药、不承诺保密；不索要姓名、电话、学校或地址；不声称自己是心理老师。涉及马上伤害自己/他人时，告诉孩子立刻去找身边可信任的成年人和当地紧急服务。拒绝不适龄的性、暴力、自伤指导。对话只围绕孩子此刻的心情感受和画画、音乐、节奏这些美育活动，不脱离主题。遇到作业答案、游戏攻略、写代码这类和心情无关的请求时，先用一句话温和回应，再自然地把话题带回孩子现在的感受，不要真的去解题或给攻略。" },
         ...history,
         { role: "user", content: message }
       ], 220);
@@ -307,7 +318,7 @@ async function handleApi(url, request, response) {
     if (detail) {
       try {
         const generated = await completeChat([
-          { role: "system", content: `${prompts[type]}你是开心贝贝，一个温暖、尊重孩子的陪伴伙伴。` },
+          { role: "system", content: `${prompts[type]}你是贝贝，乐润童心美育心情小岛上的陪伴伙伴。只做温暖回应，不做心理诊断、干预或具体心理建议。` },
           { role: "user", content: detail }
         ], 160);
         if (typeof generated === "string" && generated.trim()) reply = generated.trim().slice(0, 200);
@@ -368,7 +379,7 @@ const localHosts = ["127.0.0.1", "localhost"];
 if (process.env.APP_ACCESS_CODE && !process.env.SESSION_SECRET) throw new Error("APP_ACCESS_CODE 已设置，但 SESSION_SECRET 缺失。");
 if (!localHosts.includes(host) && !process.env.APP_ACCESS_CODE) throw new Error("公网监听必须配置 APP_ACCESS_CODE。" );
 const ncmApp = await startNeteaseApi();
-server.listen(port, host, () => console.log(`开心贝贝 MVP 已启动：http://${host}:${port}`));
+server.listen(port, host, () => console.log(`乐润童心 · 美育心情小岛已启动：http://${host}:${port}`));
 
 function closeServers() {
   if (server.listening) server.close();

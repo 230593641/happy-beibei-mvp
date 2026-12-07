@@ -41,6 +41,17 @@ async function travel(page, name) {
   check("island-ready", true);
   await page.screenshot({ path: SHOT_DIR + "/0-island.png" });
 
+  await page.waitForSelector("#consentDialog[open]", { timeout: 8000 });
+  const startDisabled = await page.evaluate(() => document.querySelector("#consentStart").disabled);
+  check("consent-start-disabled-initially", startDisabled === true);
+  await page.evaluate(() => { const a = document.querySelector("#consentStudent"); a.checked = true; a.dispatchEvent(new Event("change")); });
+  await page.evaluate(() => { const b = document.querySelector("#consentGuardian"); b.checked = true; b.dispatchEvent(new Event("change")); });
+  await page.screenshot({ path: SHOT_DIR + "/0a-consent.png" });
+  await page.evaluate(() => document.querySelector("#consentStart").click());
+  await page.waitForFunction(() => !document.querySelector("#consentDialog").open, null, { timeout: 8000 });
+  const consented = await page.evaluate(() => ({ entry: window.__bb.model.entryConsent, ls: localStorage.getItem("\u4E50\u6DA6\u7AE5\u5FC3-\u77E5\u60C5\u540C\u610F-v1") }));
+  check("entry-consent-recorded", consented.entry === true && consented.ls === "yes", JSON.stringify(consented));
+
   const corners = await page.evaluate(() => {
     const visible = (sel) => { const node = document.querySelector(sel); return !!node && node.offsetParent !== null; };
     return { mood: visible("#moodOpen"), restart: visible("#restartOpen") };
@@ -61,9 +72,11 @@ async function travel(page, name) {
   const chatOpened = await page.evaluate(() => ({ chat: document.querySelector("#chatDialog").open, feature: document.querySelector("#islandFeatureDialog").open }));
   check("travel-mood-opens-chat", chatOpened.chat && !chatOpened.feature, JSON.stringify(chatOpened));
   const welcome = await page.evaluate(() => document.querySelector("#chatLog").textContent);
-  check("chat-welcome", welcome.includes("开心贝贝"), welcome.slice(0, 80));
+  check("chat-welcome", welcome.includes("乐润童心"), welcome.slice(0, 80));
 
-  await page.evaluate(() => { document.querySelector("#chatInput").value = "今天心里有点下雨"; document.querySelector("#chatSend").click(); });
+  const autoConsent = await page.evaluate(() => document.querySelector("#chatConsent").checked);
+  check("chat-consent-auto-from-entry", autoConsent === true, "checked=" + autoConsent);
+  await page.evaluate(() => { document.querySelector("#chatConsent").checked = false; document.querySelector("#chatInput").value = "今天心里有点下雨"; document.querySelector("#chatSend").click(); });
   await page.waitForTimeout(500);
   const gated = await page.evaluate(() => ({ status: document.querySelector("#chatStatus").textContent, mine: document.querySelectorAll("#chatLog .chat-bubble.me").length }));
   check("chat-consent-gate", gated.mine === 0 && gated.status.length > 0, JSON.stringify(gated));
@@ -75,6 +88,28 @@ async function travel(page, name) {
   await page.screenshot({ path: SHOT_DIR + "/1-chat.png" });
 
   await page.evaluate(() => document.querySelector("#chatDialog").close());
+  await waitReturnHome(page);
+
+  await travel(page, "music");
+  const musicPlace = await page.evaluate(() => {
+    const body = document.querySelector("#islandFeatureBody");
+    return body.contains(document.querySelector("#musicHousePanel")) && body.contains(document.querySelector("#musicSearchForm"));
+  });
+  check("music-panel-in-dialog", musicPlace === true);
+  await page.waitForFunction(() => document.querySelector("#musicDailyNote").textContent.length > 5, null, { timeout: 25000 });
+  const music = await page.evaluate(async () => {
+    const r1 = await fetch("/api/music/daily", { cache: "no-store" });
+    const p1 = await r1.json().catch(() => ({}));
+    const r2 = await fetch("/api/music/search?keywords=" + encodeURIComponent("晴天"), { cache: "no-store" });
+    return { dailyStatus: r1.status, dailyOk: p1.ok, query: p1.query, searchStatus: r2.status, note: document.querySelector("#musicDailyNote").textContent };
+  });
+  check("music-daily-api", music.dailyStatus === 200 && music.dailyOk === true && Boolean(music.query), JSON.stringify(music));
+  check("music-search-no-session-gate", music.searchStatus !== 401 && music.searchStatus !== 403, "status=" + music.searchStatus);
+  check("music-daily-note-shown", music.note.length > 5, music.note.slice(0, 120));
+  await page.screenshot({ path: SHOT_DIR + "/1a-music.png" });
+  await page.evaluate(() => document.querySelector("#islandBack").click());
+  await page.waitForFunction(() => !document.querySelector("#islandFeatureDialog").open, null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector("#musicHousePanel").hidden, null, { timeout: 60000 });
   await waitReturnHome(page);
 
   await travel(page, "lighthouse");
@@ -107,6 +142,18 @@ async function travel(page, name) {
   check("share-draw-to-guardian", shared === baseline + 1, "baseline=" + baseline + " after=" + shared);
   await page.screenshot({ path: SHOT_DIR + "/3-art-share.png" });
 
+  const againShown = await page.evaluate(() => {
+    const btn = document.querySelector("#drawShareReply").nextElementSibling;
+    return Boolean(btn) && btn.matches(".share-chat-again") && !btn.hidden;
+  });
+  check("share-chat-again-visible", againShown === true);
+  await page.evaluate(() => document.querySelector("#drawShareReply").nextElementSibling.click());
+  await page.waitForSelector("#chatDialog[open]", { timeout: 6000 });
+  check("share-chat-again-opens-chat", true);
+  await page.screenshot({ path: SHOT_DIR + "/3b-chat-again.png" });
+  await page.evaluate(() => document.querySelector("#chatDialog").close());
+  await page.waitForTimeout(400);
+
   await page.evaluate(() => document.querySelector("#islandBack").click());
   await page.waitForFunction(() => !document.querySelector("#islandFeatureDialog").open, null, { timeout: 10000 });
   await page.waitForFunction(() => document.querySelector("#panelSource").contains(document.querySelector("#createZone")), null, { timeout: 60000 });
@@ -127,8 +174,8 @@ async function travel(page, name) {
   await page.waitForSelector("#restartDialog[open]", { timeout: 5000 });
   await page.evaluate(() => document.querySelector("#restartConfirm").click());
   await page.waitForTimeout(1500);
-  const restarted = await page.evaluate(() => ({ mood: window.__bb.model.mood, history: window.__bb.model.chatHistory.length, strokes: window.__bb.model.strokes.length, chatLog: document.querySelector("#chatLog").children.length, moodCurrent: document.querySelector("#moodCurrent").textContent, insightHidden: document.querySelector("#lighthouseInsight").hidden, consent: document.querySelector("#chatConsent").checked }));
-  check("restart-clears-state", restarted.mood === "" && restarted.history === 0 && restarted.strokes === 0 && restarted.chatLog === 0 && restarted.moodCurrent.includes("还没有选过") && restarted.insightHidden && !restarted.consent, JSON.stringify(restarted));
+  const restarted = await page.evaluate(() => ({ mood: window.__bb.model.mood, history: window.__bb.model.chatHistory.length, strokes: window.__bb.model.strokes.length, chatLog: document.querySelector("#chatLog").children.length, moodCurrent: document.querySelector("#moodCurrent").textContent, insightHidden: document.querySelector("#lighthouseInsight").hidden, consent: document.querySelector("#chatConsent").checked, againHidden: [...document.querySelectorAll(".share-chat-again")].every((b) => b.hidden), dailyNote: document.querySelector("#musicDailyNote").textContent }));
+  check("restart-clears-state", restarted.mood === "" && restarted.history === 0 && restarted.strokes === 0 && restarted.chatLog === 0 && restarted.moodCurrent.includes("还没有选过") && restarted.insightHidden && restarted.consent === true && restarted.againHidden && restarted.dailyNote === "", JSON.stringify(restarted));
   await page.screenshot({ path: SHOT_DIR + "/5-after-restart.png" });
 
   console.log("console-errors: " + consoleErrors.length);

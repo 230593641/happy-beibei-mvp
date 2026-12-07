@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fff8ed">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%90BB%3C/text%3E%3C/svg%3E">
-  <meta name="description" content="开心贝贝：在心情小岛上和贝贝聊聊，用画画、音乐和节奏轻轻照顾此刻的心情。">
-  <title>开心贝贝 · 心情小岛</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='0.9em' font-size='90'%3E%F0%9F%8E%A8%3C/text%3E%3C/svg%3E">
+  <meta name="description" content="乐润童心 · 美育心情小岛：用画画、音乐、节奏和聊天陪孩子表达心情，线索经授权后汇总给老师，不做心理诊断。">
+  <title>乐润童心 · 美育心情小岛</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="island.css">
   <script type="importmap">
@@ -21,30 +21,30 @@
   </script>
 </head>
 <body>
-  <section id="islandWorld" class="island-world" aria-label="开心贝贝心情小岛互动世界">
+  <section id="islandWorld" class="island-world" aria-label="乐润童心美育心情小岛互动世界">
     <div class="island-sky" aria-hidden="true"></div>
     <div id="islandCanvasHost" class="island-canvas-host" aria-hidden="true"></div>
     <div class="island-topline">
       <button id="moodOpen" class="island-corner" type="button" aria-label="选择我此刻的心情">
         <i aria-hidden="true">🌤</i><span>我的心情</span>
       </button>
-      <a class="island-brand" href="#island" aria-label="回到开心贝贝心情小岛">
+      <a class="island-brand" href="#island" aria-label="回到乐润童心美育心情小岛">
         <span class="island-brand-sun">☀</span>
-        <span><b>开心贝贝</b><small>心情小岛</small></span>
+        <span><b>乐润童心</b><small>美育心情小岛</small></span>
       </a>
       <button id="restartOpen" class="island-corner" type="button" aria-label="重新开始这一次陪伴">
         <i aria-hidden="true">⟳</i><span>重新开始</span>
       </button>
     </div>
     <div id="islandLabels" class="island-labels" aria-label="小岛地点">
-      <button class="island-label" data-island-place="mood" type="button"><b>心情小屋</b><small>和贝贝聊聊此刻的心情</small></button>
-      <button class="island-label" data-island-place="music" type="button"><b>音乐小屋</b><small>听歌 · 分享给贝贝</small></button>
-      <button class="island-label" data-island-place="art" type="button"><b>涂鸦画室</b><small>画画 · 分享给贝贝</small></button>
-      <button class="island-label" data-island-place="rhythm" type="button"><b>节奏码头</b><small>敲节拍 · 分享给贝贝</small></button>
-      <button class="island-label" data-island-place="lighthouse" type="button"><b>陪伴灯塔</b><small>温柔梳理心情线索</small></button>
-      <button class="island-label" data-island-place="observatory" type="button"><b>守护者小站</b><small>老师口令进入查看</small></button>
+      <button class="island-label" data-island-place="mood" type="button"><b>心情小屋</b><small>和贝贝说说心里话，可以打字或说话</small></button>
+      <button class="island-label" data-island-place="music" type="button"><b>音乐小屋</b><small>听歌放松，每天都有今日推荐</small></button>
+      <button class="island-label" data-island-place="art" type="button"><b>涂鸦画室</b><small>把心情画成颜色，画完可以分享</small></button>
+      <button class="island-label" data-island-place="rhythm" type="button"><b>节奏码头</b><small>敲敲点点，把心情排成一段节拍</small></button>
+      <button class="island-label" data-island-place="lighthouse" type="button"><b>陪伴灯塔</b><small>帮你把心情线索温柔梳理一遍</small></button>
+      <button class="island-label" data-island-place="observatory" type="button"><b>守护者小站</b><small>老师输入口令，查看孩子的陪伴记录</small></button>
     </div>
-    <div id="islandBuddyBubble" class="island-buddy-bubble" aria-live="polite">嗨，我是开心贝贝。见到你真好，今天我会陪着你。</div>
+    <div id="islandBuddyBubble" class="island-buddy-bubble" aria-live="polite">嗨，我是贝贝。见到你真好，今天我陪你在小岛上玩。</div>
     <div class="island-bottomline">
       <span>点一个地点，贝贝会沿着小路带你过去</span>
       <span class="island-live"><i></i> 一座会回应你的岛</span>
@@ -84,6 +84,7 @@
           <button class="button button-small" id="shareCanvas" type="button">把这幅画分享给贝贝 →</button>
         </div>
         <p id="drawShareReply" class="share-reply-note" aria-live="polite" hidden></p>
+        <button class="button button-quiet share-chat-again" type="button" data-open-chat hidden>💬 想接着说说吗？点这里继续和贝贝聊</button>
       </div>
     </section>
 
@@ -95,9 +96,13 @@
           <p>可以听贝贝编的暖阳旋律，也可以找一首熟悉的歌。听完可以把它分享给贝贝。</p>
         </div>
       </div>
-      <button id="musicTunePlay" class="button button-warm music-house-play" type="button">♫ 播放贝贝的暖阳旋律</button>
-      <button id="musicShareButton" class="button button-quiet music-house-play" type="button">把这首歌分享给贝贝</button>
+      <div class="music-house-actions">
+        <button id="musicTunePlay" class="button button-warm music-house-play" type="button">♫ 播放贝贝的暖阳旋律</button>
+        <button id="musicShareButton" class="button button-quiet music-house-play" type="button">把这首歌分享给贝贝</button>
+      </div>
+      <p id="musicDailyNote" class="music-daily-note" aria-live="polite"></p>
       <p id="musicShareReply" class="share-reply-note" aria-live="polite" hidden></p>
+      <button class="button button-quiet share-chat-again" type="button" data-open-chat hidden>💬 想接着说说吗？点这里继续和贝贝聊</button>
     </section>
 
     <form id="musicSearchForm" class="music-search">
@@ -191,6 +196,16 @@
       </section>
     </section>
   </div>
+
+  <dialog id="consentDialog" class="share-dialog consent-dialog">
+    <span class="dialog-kicker">开始之前 · 知情同意</span>
+    <h2>欢迎来到乐润童心 · 美育心情小岛</h2>
+    <p>小岛用画画、音乐、节奏和聊天陪孩子表达心情。孩子在岛上的对话和作品线索，会在授权后汇总到守护者小站，仅供老师了解孩子的情况，不用于其他用途。这里不做心理诊断，也不会替代老师和家长的陪伴。</p>
+    <label class="ai-consent"><input id="consentStudent" type="checkbox"> 我是学生本人：我愿意在小岛上画画、听歌、和贝贝聊天，也知道随时可以停下来。</label>
+    <label class="ai-consent"><input id="consentGuardian" type="checkbox"> 监护人/学校已知情同意：允许岛上的表达线索经授权后汇总给老师，仅用于老师了解孩子。</label>
+    <button id="consentStart" class="button button-warm" type="button" disabled>两项都同意，出发去小岛 →</button>
+    <p class="dialog-privacy">如果监护人还没有同意，请先和老师或家长一起确认后再进入。</p>
+  </dialog>
 
   <dialog id="islandFeatureDialog" class="island-feature-dialog">
     <header class="island-feature-head">
@@ -321,6 +336,7 @@
     <p class="soundscape-note" id="soundscapeStatus" aria-live="polite">点格子加音符，或直接播放一段轻柔声景。</p>
     <button id="shareRhythm" class="button button-warm" type="button">把我的节奏分享给贝贝</button>
     <p id="rhythmShareReply" class="share-reply-note" aria-live="polite" hidden></p>
+    <button class="button button-quiet share-chat-again" type="button" data-open-chat hidden>💬 想接着说说吗？点这里继续和贝贝聊</button>
     <button class="button button-quiet dialog-later" data-close type="button">完成啦</button>
   </dialog>
 

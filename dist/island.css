@@ -12,10 +12,10 @@ body{overflow:hidden}
 .island-world-note{display:flex;align-items:center;gap:9px;margin-top:8px;padding:9px 14px;border:1px solid rgba(255,255,255,.42);border-radius:999px;background:rgba(240,252,246,.36);color:#4f7777;font-size:11px;letter-spacing:.04em;backdrop-filter:blur(8px)}
 .island-world-note i,.island-live i{width:7px;height:7px;border-radius:50%;background:#79ba9a;box-shadow:0 0 0 4px rgba(121,186,154,.16)}
 .island-labels{position:absolute;inset:0;z-index:3;pointer-events:none}
-.island-label{position:absolute;left:50%;top:50%;display:grid;min-width:132px;gap:3px;padding:9px 15px 10px;border:1px solid rgba(255,255,255,.72);border-radius:17px;background:rgba(255,250,235,.86);box-shadow:0 8px 24px rgba(58,103,103,.17),inset 0 1px 0 rgba(255,255,255,.9);color:#4e6d68;text-align:center;white-space:nowrap;cursor:pointer;pointer-events:auto;opacity:0;transform:translate(-50%,-50%) scale(.94);transition:opacity .32s ease,transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,background .25s ease;backdrop-filter:blur(8px);touch-action:manipulation}
-.island-label.is-visible{opacity:1}.island-label b{font-size:14px;font-weight:800;letter-spacing:.04em}.island-label small{color:#819891;font-size:9px}.island-label:hover,.island-label:focus-visible,.island-label.is-active{z-index:5;background:#fffdf4;box-shadow:0 12px 30px rgba(64,112,106,.28),0 0 0 4px rgba(255,255,255,.34);transform:translate(-50%,-50%) scale(1.13)}
+.island-label{position:absolute;left:50%;top:50%;display:grid;min-width:132px;gap:3px;padding:9px 15px 10px;border:1px solid rgba(255,255,255,.72);border-radius:17px;background:rgba(255,250,235,.86);box-shadow:0 8px 24px rgba(58,103,103,.17),inset 0 1px 0 rgba(255,255,255,.9);color:#4e6d68;text-align:center;white-space:normal;max-width:min(250px,44vw);cursor:pointer;pointer-events:auto;opacity:0;transform:translate(-50%,-50%) scale(.94);transition:opacity .32s ease,transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease,background .25s ease;backdrop-filter:blur(8px);touch-action:manipulation}
+.island-label.is-visible{opacity:1}.island-label b{font-size:14px;font-weight:800;letter-spacing:.04em}.island-label small{color:#6b857d;font-size:10.5px;font-weight:500;line-height:1.45}.island-label:hover,.island-label:focus-visible,.island-label.is-active{z-index:5;background:#fffdf4;box-shadow:0 12px 30px rgba(64,112,106,.28),0 0 0 4px rgba(255,255,255,.34);transform:translate(-50%,-50%) scale(1.13)}
 .island-label:focus-visible{outline:3px solid #e8ba63;outline-offset:3px}.island-label:disabled{cursor:wait;opacity:.72}
-.island-buddy-bubble{position:absolute;z-index:4;left:50%;bottom:clamp(72px,12vh,118px);max-width:min(390px,78vw);padding:11px 17px;border:1px solid rgba(255,255,255,.7);border-radius:17px 17px 17px 5px;background:rgba(255,252,241,.9);box-shadow:0 8px 22px rgba(67,111,109,.14);color:#5d7870;text-align:center;font-size:12px;line-height:1.55;transform:translateX(-50%);transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(10px);pointer-events:none}
+.island-buddy-bubble{position:absolute;z-index:4;left:50%;bottom:clamp(72px,12vh,118px);max-width:min(440px,82vw);padding:12px 18px;border:1px solid rgba(255,255,255,.7);border-radius:17px 17px 17px 5px;background:rgba(255,252,241,.96);box-shadow:0 8px 22px rgba(67,111,109,.14);color:#3d584f;text-align:center;font-size:15px;font-weight:600;line-height:1.6;transform:translateX(-50%);transition:opacity .25s ease,transform .25s ease;backdrop-filter:blur(10px);pointer-events:none}
 .island-buddy-bubble.is-hidden{opacity:0;transform:translate(-50%,8px)}
 .island-bottomline{position:absolute;right:clamp(18px,4vw,54px);bottom:clamp(18px,3vw,30px);left:clamp(18px,4vw,54px);z-index:4;display:flex;align-items:center;justify-content:space-between;color:rgba(58,105,107,.86);font-size:10px;letter-spacing:.04em;text-shadow:0 1px 4px rgba(255,255,255,.75);pointer-events:none}
 .island-live{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid rgba(255,255,255,.43);border-radius:999px;background:rgba(246,255,248,.26);backdrop-filter:blur(8px)}
@@ -31,7 +31,7 @@ body{overflow:hidden}
 .island-feature-body{min-height:0;overflow:auto;padding:clamp(16px,3vw,32px);overscroll-behavior:contain}
 .island-feature-body>.create-zone{margin:0}.island-feature-body>#grownupsView{display:block!important}.island-feature-body .grownup-banner{margin-top:0}
 .music-house-panel{display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px;margin:0 0 22px;padding:20px;border:1px solid #efe2ce;border-radius:20px;background:linear-gradient(115deg,#fff4d8,#fffaf0 55%,#e5f1e7);box-shadow:0 8px 22px rgba(104,88,58,.06)}
-.music-house-copy{display:flex;align-items:center;gap:14px}.music-house-art{display:grid;flex:0 0 52px;height:52px;place-items:center;border-radius:17px;background:#d9ece7;color:#578d88;font-size:26px}.music-house-copy h3{margin:0 0 5px;color:#536c62;font-size:16px}.music-house-copy p{margin:0;color:#928677;font-size:11px;line-height:1.65}.music-house-play{white-space:nowrap}
+.music-house-copy{display:flex;align-items:center;gap:14px}.music-house-art{display:grid;flex:0 0 52px;height:52px;place-items:center;border-radius:17px;background:linear-gradient(140deg,#ffd9c2,#f4c545 52%,#d9ece7);color:#7a5b2e;font-size:26px;box-shadow:0 6px 14px rgba(160,120,60,.2)}.music-house-copy h3{margin:0 0 5px;color:#536c62;font-size:16px}.music-house-copy p{margin:0;color:#928677;font-size:11px;line-height:1.65}.music-house-play{white-space:nowrap}
 .island-feature-body>.create-zone .canvas-card{box-shadow:0 12px 34px rgba(109,86,59,.08)}
 .island-return-control{display:block;margin:0 46px 16px 0;padding:0;border:0;background:transparent;color:#8d816e;font:inherit;font-size:10px;cursor:pointer}.island-return-control:hover{color:#b57d54}
 .emotion-insight{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin:12px 0 15px}.emotion-insight span{padding:6px 10px;border:1px solid #ecdfc9;border-radius:999px;background:#fff7e8;color:#7c7564;font-size:10px}.comfort-choices button.recommended{border-color:#ddb674;background:#fff5dc;box-shadow:0 0 0 3px rgba(232,190,107,.13)}
@@ -41,8 +41,8 @@ body{overflow:hidden}
 @keyframes islandFeatureEnter{from{opacity:0;transform:translate(-50%,-47%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @media(max-width:760px){
   .island-topline{padding:14px 15px}.island-brand-sun{width:38px;height:38px;border-radius:13px;font-size:22px}.island-brand b{font-size:13px}.island-brand small{font-size:8px}.island-world-note{margin-top:5px;padding:8px 10px;font-size:9px}
-  .island-label{min-width:86px;padding:7px 9px;border-radius:13px}.island-label b{font-size:11px}.island-label small{display:none}
-  .island-buddy-bubble{bottom:75px;max-width:76vw;padding:9px 13px;font-size:10px}.island-bottomline{right:13px;bottom:12px;left:13px;font-size:8px}.island-live{gap:6px;padding:7px 9px}
+  .island-label{min-width:96px;max-width:46vw;padding:7px 10px;border-radius:13px}.island-label b{font-size:12px}.island-label small{font-size:9px}
+  .island-buddy-bubble{bottom:75px;max-width:84vw;padding:10px 14px;font-size:12px}.island-bottomline{right:13px;bottom:12px;left:13px;font-size:8px}.island-live{gap:6px;padding:7px 9px}
   .island-feature-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px);border-radius:21px}.island-feature-head{padding:15px 15px}.island-back-button{min-height:35px;padding:0 10px;font-size:9px}.island-feature-body{padding:14px 12px 20px}
   .music-house-panel{grid-template-columns:1fr;gap:14px;padding:15px}.music-house-play{width:100%}.island-feature-body>.create-zone .drawing-paper{height:36vh;min-height:190px}
 }
@@ -131,3 +131,15 @@ body{overflow:hidden}
   .guardian-lock .button { margin-left: 0; }
   .lighthouse-actions { flex-direction: column; align-items: stretch; }
 }
+
+.consent-dialog{max-width:min(540px,92vw);text-align:left}
+.consent-dialog .ai-consent{display:flex;gap:10px;align-items:flex-start;text-align:left;line-height:1.6}
+.music-house-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.music-daily-note{margin:0 0 14px;padding:10px 14px;border:1px solid #f2e3bd;border-radius:14px;background:#fff6dd;color:#8a7440;font-size:12px;line-height:1.6}
+.share-chat-again{margin-top:12px;font-size:13px;font-weight:700}
+
+/* 美育装饰：温暖彩虹条 + 小图标（纯 CSS，无位图） */
+.consent-dialog{position:relative;overflow:hidden}
+.consent-dialog::before{content:"";position:absolute;top:0;right:0;left:0;height:7px;background:linear-gradient(90deg,#f6b9a0,#f4c545,#9dc9a8,#7fb2e5,#c9a8e0)}
+.consent-dialog .dialog-kicker{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:999px;background:linear-gradient(120deg,#fff1d6,#ffe3e0);color:#b07a3c;font-weight:700}
+.music-daily-note::before{content:"🎁 ";}

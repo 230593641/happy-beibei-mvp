@@ -28,6 +28,7 @@ const model = {
   records: [],
   guardianRecords: [],
   greeted: false,
+  entryConsent: false,
   pendingGuardian: false,
   backend: { chatReady: false, authRequired: false, authenticated: true }
 };
@@ -84,12 +85,28 @@ async function readApiResponse(response) {
   catch { return { error: "当前页面没有运行后端 API。请在本机运行 npm start，或部署配置好的 API 服务。" }; }
 }
 
+let cartoonVoice = null;
+function pickCartoonVoice() {
+  if (cartoonVoice) return cartoonVoice;
+  const voices = window.speechSynthesis?.getVoices?.() || [];
+  const zhVoices = voices.filter((voice) => /^zh([-_]|$)/i.test(voice.lang));
+  cartoonVoice = zhVoices.find((voice) => /xiaoxiao|xiaoyi|tingting|huihui|yaoyao|female|女/i.test(voice.name)) || zhVoices[0] || null;
+  return cartoonVoice;
+}
+if (window.speechSynthesis?.addEventListener) {
+  window.speechSynthesis.addEventListener("voiceschanged", () => { cartoonVoice = null; });
+}
+
 function speakText(text) {
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "zh-CN";
-  utterance.rate = 0.92;
+  const voice = pickCartoonVoice();
+  if (voice) utterance.voice = voice;
+  // 音调抬高一点、语速轻快一点，更接近卡通动画配音的感觉
+  utterance.pitch = 1.35;
+  utterance.rate = 1.05;
   window.speechSynthesis.speak(utterance);
 }
 
@@ -125,7 +142,7 @@ function pickMood(mood) {
   showToast(`小岛的天气变成了${weatherLabel(state)}`);
 }
 
-const chatWelcome = "嗨，我是开心贝贝。这里只聊你的心情，想说多少都可以。此刻心里像什么天气？";
+const chatWelcome = "嗨，我是贝贝，乐润童心小岛上的美育伙伴。这里只聊你的心情，还有画画、听歌这些小事，想说多少都可以。此刻心里像什么天气？";
 const localReplies = [
   "我听到你了。愿意再多说一点吗，我一直在听。",
   "谢谢你告诉我。这件事里最让你难受的是哪一部分？",
@@ -262,6 +279,7 @@ async function checkAIBackend() {
     return;
   }
   consent.disabled = false;
+  consent.checked = model.entryConsent === true;
   setChatStatus(model.backend.chatReady
     ? "豆包对话已就绪。勾选授权后就能发送，对话内容会同步到守护者小站。"
     : "豆包对话未配置：请在本机 .env 设置 API Key 和聊天 Endpoint ID。贝贝会先用本地回应陪你。");
@@ -374,46 +392,70 @@ function playTune() {
   showToast("原创暖阳旋律正在播放");
 }
 
+function renderMusicResults(payload) {
+  const results = $("#musicResults");
+  const songs = payload.result?.songs || payload.songs || [];
+  results.replaceChildren();
+  if (!songs.length) { results.textContent = "没有找到歌曲，可以换个关键词试试。"; return; }
+  songs.slice(0, 5).forEach((song) => {
+    const row = document.createElement("div");
+    const title = document.createElement("b");
+    const artist = document.createElement("span");
+    const link = document.createElement("a");
+    const name = song.name || "未命名歌曲";
+    row.className = "music-result";
+    title.textContent = name;
+    artist.textContent = (song.artists || song.ar || []).map((item) => item.name).join("、");
+    link.href = `https://music.163.com/#/song?id=${encodeURIComponent(song.id)}`;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "打开试听";
+    link.addEventListener("click", () => { model.lastSong = `${name}${artist.textContent ? ` · ${artist.textContent}` : ""}`; });
+    row.append(title, artist, link);
+    results.append(row);
+  });
+}
+
 async function searchNetease(event) {
-  event.preventDefault();
+  event?.preventDefault();
   const query = $("#musicSearchInput").value.trim();
   const results = $("#musicResults");
   if (!query) { results.textContent = "先输入歌名或音乐关键词。"; return; }
-  results.textContent = "正在连接本机网易云音乐开源服务……";
-  try {
-    let service = null;
+  results.textContent = "正在搜索……";
+  const endpoints = [
+    `/api/music/search?keywords=${encodeURIComponent(query)}`,
+    `http://127.0.0.1:3000/search?keywords=${encodeURIComponent(query)}`
+  ];
+  let lastError = "";
+  for (const endpoint of endpoints) {
     try {
-      const health = await fetch("/api/health", { cache: "no-store" });
-      if (health.ok) service = await health.json();
-    } catch { service = null; }
-    const endpoint = service?.ok
-      ? `/api/music/search?keywords=${encodeURIComponent(query)}`
-      : `http://127.0.0.1:3000/search?keywords=${encodeURIComponent(query)}`;
-    const response = await fetch(endpoint);
-    if (!response.ok) throw new Error("搜索服务暂不可用");
-    const payload = await response.json();
-    const songs = payload.result?.songs || payload.songs || [];
-    results.replaceChildren();
-    if (!songs.length) { results.textContent = "没有找到歌曲，可以换个关键词试试。"; return; }
-    songs.slice(0, 5).forEach((song) => {
-      const row = document.createElement("div");
-      const title = document.createElement("b");
-      const artist = document.createElement("span");
-      const link = document.createElement("a");
-      const name = song.name || "未命名歌曲";
-      row.className = "music-result";
-      title.textContent = name;
-      artist.textContent = (song.artists || song.ar || []).map((item) => item.name).join("、");
-      link.href = `https://music.163.com/#/song?id=${encodeURIComponent(song.id)}`;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = "打开试听";
-      link.addEventListener("click", () => { model.lastSong = `${name}${artist.textContent ? ` · ${artist.textContent}` : ""}`; });
-      row.append(title, artist, link);
-      results.append(row);
-    });
-  } catch {
-    results.textContent = "还没有连上音乐服务。演示时请先启动开源 NeteaseCloudMusicApi（本机 3000 端口），也可以直接听贝贝的原创旋律。";
+      const response = await fetch(endpoint);
+      if (response.status === 401) { lastError = "需要先输入老师口令，再回来搜歌。"; continue; }
+      if (!response.ok) { lastError = "搜索服务暂时不可用。"; continue; }
+      renderMusicResults(await response.json());
+      return;
+    } catch {
+      lastError = endpoint.startsWith("/api") ? "页面后端没有连接。" : "本机网易云开源服务没有启动。";
+    }
+  }
+  results.textContent = `${lastError}也可以先听听贝贝的原创旋律。`;
+}
+
+async function loadDailyMusic() {
+  const note = $("#musicDailyNote");
+  if (!note) return;
+  note.textContent = "贝贝正在准备今日推荐……";
+  try {
+    const response = await fetch("/api/music/daily", { cache: "no-store" });
+    const payload = await readApiResponse(response);
+    if (!response.ok || !payload.ok) throw new Error(payload.error || "今日推荐暂时拿不到。");
+    note.textContent = payload.mood
+      ? `今日推荐 · 根据你最近的心情「${payload.mood}」，贝贝想送你「${payload.query}」这样的音乐，已经帮你搜好啦。`
+      : `今日推荐 · 贝贝为你挑了「${payload.query}」，先听听看，也可以自己搜想听的歌。`;
+    $("#musicSearchInput").value = payload.query;
+    await searchNetease();
+  } catch (error) {
+    note.textContent = `${error.message || "今日推荐暂时拿不到。"}可以直接搜索想听的歌，或听贝贝的原创旋律。`;
   }
 }
 
@@ -526,6 +568,8 @@ const shareFallback = {
 
 function showShareReply(reply, output) {
   output.textContent = `贝贝：${reply}`;
+  const again = output.nextElementSibling;
+  if (again?.matches?.(".share-chat-again")) again.hidden = false;
   setBuddy(reply);
   speakText(reply);
 }
@@ -708,7 +752,7 @@ function exportSummary() {
   const records = model.guardianRecords.length ? model.guardianRecords : [...model.records].reverse();
   if (!records.length) { $("#summaryStatus").textContent = "还没有可导出的记录。"; return; }
   const lines = [
-    "开心贝贝 · 守护者小站陪伴记录",
+    "乐润童心 · 守护者小站陪伴记录",
     `导出时间：${new Date().toLocaleString("zh-CN")}`,
     "记录来自孩子自选的心情、心情小屋的对话、陪伴灯塔的默认分析，以及孩子主动分享的画、音乐和节奏。",
     "",
@@ -720,6 +764,7 @@ function exportSummary() {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "开心贝贝-守护者小站陪伴记录.txt";
+  link.download = "乐润童心-守护者小站陪伴记录.txt";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   $("#summaryStatus").textContent = `已导出 ${records.length} 条记录。`;
@@ -812,12 +857,14 @@ function restartAll() {
   $$(".swatch").forEach((item, index) => item.classList.toggle("active", index === 0));
   $("#chatLog").replaceChildren();
   $("#chatInput").value = "";
-  $("#chatConsent").checked = false;
+  $("#chatConsent").checked = model.entryConsent === true;
   for (const selector of ["#drawShareReply", "#musicShareReply", "#rhythmShareReply"]) {
     const node = $(selector);
     node.textContent = "";
     node.hidden = true;
   }
+  $$(".share-chat-again").forEach((button) => { button.hidden = true; });
+  $("#musicDailyNote").textContent = "";
   $("#musicSearchInput").value = "";
   $("#musicResults").replaceChildren();
   $("#lighthouseInsight").replaceChildren();
@@ -841,9 +888,39 @@ function restartAll() {
   showToast("已清空本页内容，重新开始");
 }
 
+const ENTRY_CONSENT_KEY = "乐润童心-知情同意-v1";
+
+function setupEntryConsent() {
+  const dialog = $("#consentDialog");
+  if (!dialog) return;
+  const student = $("#consentStudent");
+  const guardian = $("#consentGuardian");
+  const start = $("#consentStart");
+  const sync = () => { start.disabled = !(student.checked && guardian.checked); };
+  student.addEventListener("change", sync);
+  guardian.addEventListener("change", sync);
+  start.addEventListener("click", () => {
+    localStorage.setItem(ENTRY_CONSENT_KEY, "yes");
+    model.entryConsent = true;
+    const chatConsent = $("#chatConsent");
+    if (!chatConsent.disabled) chatConsent.checked = true;
+    closeDialog(dialog);
+    setBuddy("欢迎你来到乐润童心美育心情小岛，想去哪里都可以。");
+  });
+  if (localStorage.getItem(ENTRY_CONSENT_KEY) === "yes") {
+    model.entryConsent = true;
+    student.checked = true;
+    guardian.checked = true;
+    sync();
+  } else {
+    dialog.showModal();
+  }
+}
+
 function bindEvents() {
   for (const button of $$("[data-close]")) button.addEventListener("click", () => closeDialog(button.closest("dialog")));
   for (const dialog of $$("dialog")) dialog.addEventListener("click", (event) => { if (event.target === dialog) closeDialog(dialog); });
+  for (const button of $$("[data-open-chat]")) button.addEventListener("click", () => openMoodChat());
 
   $("#moodOpen").addEventListener("click", () => $("#moodDialog").showModal());
   $("#restartOpen").addEventListener("click", () => $("#restartDialog").showModal());
@@ -916,16 +993,18 @@ function bindEvents() {
 window.openMoodChat = openMoodChat;
 window.resizeCanvas = resizeCanvas;
 window.playTune = playTune;
+window.loadDailyMusic = loadDailyMusic;
 window.renderGuardian = renderGuardian;
 window.runLighthouseAnalysis = runLighthouseAnalysis;
 window.openRhythm = () => {
   if (!model.patterns.length) chooseScene(model.scene);
   $("#rhythmDialog").showModal();
 };
-window.__bb = { model, addRecord, pickMood, openMoodChat, sendChat, shareDraw, shareMusic, shareRhythm, runLighthouseAnalysis, renderGuardian, restartAll };
+window.__bb = { model, addRecord, pickMood, openMoodChat, sendChat, shareDraw, shareMusic, shareRhythm, runLighthouseAnalysis, renderGuardian, restartAll, loadDailyMusic, searchNetease };
 
 bindEvents();
 chooseScene("sun");
 resizeCanvas();
 paintGuardianRecords([]);
+setupEntryConsent();
 checkAIBackend();
